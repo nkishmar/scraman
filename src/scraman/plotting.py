@@ -1,4 +1,4 @@
-"""Plotting functions behind ``QubitSpectrum.plot`` and ``Environment.plot``.
+"""Plotting functions behind ``QubitSpectrum.plot``, ``Environment.plot`` and ``Drive.plot``.
 
 matplotlib is imported only when a plot is made, so the rest of the package
 works without it. Every function returns the matplotlib Axes it drew on and
@@ -350,6 +350,99 @@ def _annotate_modes(ax, environment, frequencies, logy):
     if peaks:  # make room above the highest peak for its text
         y_min, y_max = ax.get_ylim()
         ax.set_ylim(y_min, max(y_max, max(peaks) * (30 if logy else 1.35)))
+
+
+# --------------------------------------------------------------------------
+# Drive
+# --------------------------------------------------------------------------
+
+def plot_drive(drive, spectrum, transition=(0, 1), frequencies=None, ax=None,
+               figsize=(6.0, 2.8), title=None):
+    """Plot Delta K_ba(f) around the drive frequency. See ``Drive.plot``. Returns the Axes."""
+    import matplotlib.pyplot as plt
+
+    from .drive import _check_transition, _stark_coefficients_rows
+
+    a, b = _check_transition(spectrum, transition)
+    f_d = drive.frequency
+    if frequencies is None:
+        frequencies = np.linspace(0.5 * f_d, 1.5 * f_d, 6001)
+    else:
+        frequencies = np.sort(np.asarray(frequencies, dtype=float).ravel())
+    f_low, f_high = frequencies[0], frequencies[-1]
+
+    # Poles of Delta K_ba: transition frequencies |E_an|, |E_bn| with N_an, N_bn != 0.
+    energies, coupling = spectrum.energies, np.abs(spectrum.coupling)
+    threshold = 1e-10 * max(float(coupling.max()), 1e-300)
+    poles = {}
+    for level in (a, b):
+        for n in range(spectrum.num_levels):
+            if n != level and coupling[level, n] > threshold:
+                f_pole = abs(energies[level] - energies[n])
+                if f_low < f_pole < f_high:
+                    poles[(min(level, n), max(level, n))] = f_pole
+
+    values = _stark_coefficients_rows(spectrum, np.array([a, b]), frequencies)
+    delta = values[1] - values[0]
+    k_d = _stark_coefficients_rows(spectrum, np.array([a, b]), np.asarray(f_d))
+    delta_d = float(k_d[1] - k_d[0])
+
+    # Vertical range: a few times the typical value, so that the poles do not hide it.
+    finite = np.abs(delta[np.isfinite(delta)])
+    scale = max(abs(delta_d) if np.isfinite(delta_d) else 0.0,
+                float(np.median(finite)) if finite.size else 1.0)
+    limit = 4.0 * scale
+    shown = np.where(np.abs(delta) > 20 * limit, np.nan, delta)
+    for f_pole in poles.values():  # break the curve where it jumps across a pole
+        index = np.searchsorted(frequencies, f_pole)
+        if 0 < index < frequencies.size:
+            shown[index] = np.nan
+
+    created = ax is None
+    if created:
+        _, ax = plt.subplots(figsize=figsize, dpi=_DPI)
+
+    ax.axhline(0.0, color="0.6", linewidth=0.6)
+    step = 1e-3 * (f_high - f_low)
+    for (m, n), f_pole in poles.items():
+        ax.axvline(f_pole, color="0.6", linestyle="--", linewidth=0.7)
+        # Put the label on the side where the curve goes to -infinity, so that the
+        # top of that side is empty.
+        k_left = _stark_coefficients_rows(spectrum, np.array([a, b]), np.asarray(f_pole - step))
+        left_goes_up = (k_left[1] - k_left[0]) > 0
+        ax.annotate(
+            rf"${m}\leftrightarrow{n}$", xy=(f_pole, 0.97), xycoords=ax.get_xaxis_transform(),
+            xytext=(3 if left_goes_up else -3, 0), textcoords="offset points",
+            rotation=90, ha="left" if left_goes_up else "right", va="top",
+            fontsize=_SIZE_TICK, color=_LABEL_GREY,
+        )
+    ax.plot(frequencies, shown, color="black", linewidth=1.2)
+    if np.isfinite(delta_d):
+        ax.plot([f_d], [delta_d], "o", color=_POTENTIAL_COLOR, markersize=5, zorder=3)
+        # Label below and to the right of the point, away from the curve when it
+        # rises, above and to the right when it falls.
+        rising = (_stark_coefficients_rows(spectrum, np.array([a, b]), np.asarray(f_d + step))
+                  @ np.array([-1.0, 1.0])) > delta_d
+        ax.annotate(
+            rf"$f_d$ = {_format_frequency(f_d)}, $\Lambda/2\pi$ = {_format_frequency(drive.strength)}",
+            xy=(f_d, delta_d), xytext=(8, -8 if rising else 8), textcoords="offset points",
+            va="top" if rising else "bottom", fontsize=_SIZE_NOTE, color=_POTENTIAL_COLOR,
+        )
+
+    ax.set_xlim(f_low, f_high)
+    ax.set_ylim(-limit, limit)
+    ax.set_xlabel("Drive frequency $f$ (GHz)", fontsize=_SIZE_LABEL)
+    ax.set_ylabel(rf"$\Delta K_{{{b}{a}}}$ (GHz$^{{-1}}$)", fontsize=_SIZE_LABEL)
+    ax.tick_params(labelsize=_SIZE_TICK)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    if title is None and created:
+        title = rf"Stark coefficient $\Delta K_{{{b}{a}}} = K_{b} - K_{a}$ of the {a}$\to${b} transition"
+    if title:
+        ax.set_title(title, loc="left", fontsize=_SIZE_LABEL)
+    if created:
+        ax.figure.tight_layout()
+    return ax
 
 
 def _format_frequency(value_ghz):
