@@ -496,7 +496,8 @@ class FrequencySweep:
         ----------
         by : {"total", "photons", "final"}, default "total"
             Show the total rate only, or also its split by p, or by final level
-            (the ``top`` largest).
+            (the ``top`` levels with the highest peaks, listed in order of level).
+            Each level has a fixed colour, the same in every plot.
         top : int, default 5
             Number of final levels shown with by="final".
         ax, figsize, title :

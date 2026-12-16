@@ -536,8 +536,8 @@ def plot_sweep(sweep, by="total", top=5, ax=None, figsize=(7.2, 3.0), title=None
         data = sweep.by_final()
         peaks = {f: np.nanmax(values, initial=0.0) for f, values in data.items()}
         ranked = [f for f in sorted(peaks, key=peaks.get, reverse=True) if peaks[f] > 0][: int(top)]
-        for k, f in enumerate(ranked):
-            curves.append((data[f], rf"to $|{f}\rangle$", _FINAL_COLORS[k % len(_FINAL_COLORS)]))
+        for f in sorted(ranked):  # colour fixed by the level, so it is the same in every plot
+            curves.append((data[f], rf"to $|{f}\rangle$", _FINAL_COLORS[f % len(_FINAL_COLORS)]))
     total = sweep.total
 
     created = ax is None
