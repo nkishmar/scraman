@@ -1,6 +1,6 @@
 # scraman
 
-**scraman** is a Python package that calculates the rates of leakage errors in superconducting qubits due to inelastic scattering.
+**scraman** is a Python package that perturbatively calculates the rates of leakage errors in superconducting qubits due to inelastic scattering.
 
 ![Rates of transitions out of the first excited state of a transmon as the drive frequency is swept](https://raw.githubusercontent.com/nkishmar/scraman/main/docs/images/transmon_rates_vs_drive.gif)
 
@@ -8,13 +8,18 @@
 
 Here is why you should use scraman:
 
-- **Bring your scqubits qubit.** Any scqubits qubit becomes a scraman qubit in one line; any other qubit can be given by its levels and matrix elements.
-- **Start from what you measure.** The drive is set by its measured AC Stark shift, the resonator by its frequency, linewidth and coupling, or by a circuit simulation.
-- **See where a transition comes from.** Every rate comes with the terms behind it: which photons are absorbed, in which order, and through which intermediate levels.
+- **Interfaces with scqubits.**
+- **Takes measurable quantities as inputs** 
+- **Provides user-friendly tools for analysis of leakage errors** 
 
 ## Getting started
 
-scraman needs three inputs: the qubit (`QubitSpectrum`), its environment (`Environment`: Lorentzian modes, or the admittance at the junction from a circuit simulation such as HFSS) and the drive (`Drive`, calibrated from the measured AC Stark shift or photon number). `rate_table` then gives the rates of all transitions for one drive, and `sweep_drive_frequency` their dependence on the drive frequency. The [demo notebook](https://github.com/nkishmar/scraman/blob/main/notebooks/00_demo.ipynb) walks through all of them, and the theory behind the rates is in the [theory note](https://github.com/nkishmar/scraman/blob/main/docs/inelastic_scattering_theory.pdf).
+scraman needs three inputs:
+1. **The qubit** (`QubitSpectrum`)
+2. **Its environment** (`Environment`: Lorentzian modes, or the admittance at the junction from a circuit simulation such as HFSS) 
+3. **The drive** (`Drive`, calibrated from the measured AC Stark shift or photon number). 
+
+`rate_table` then gives the rates of all transitions for one drive, and `sweep_drive_frequency` their dependence on the drive frequency. The [demo notebook](https://github.com/nkishmar/scraman/blob/main/notebooks/00_demo.ipynb) walks through all of them, and the theory behind the rates is in the [theory note](https://github.com/nkishmar/scraman/blob/main/theory/inelastic_scattering_theory.pdf).
 
 ## Installation
 
