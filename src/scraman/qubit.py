@@ -18,19 +18,10 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .units import UNIT_TO_HZ
+from .units import factor_to_ghz
 
 # Relative tolerance for the check that the coupling matrix is Hermitian.
 _HERMITICITY_TOL = 1e-8
-
-
-def _factor_to_ghz(unit: str) -> float:
-    """Return the factor that converts a frequency given in ``unit`` into GHz."""
-    if unit not in UNIT_TO_HZ:
-        raise ValueError(
-            f"Unknown frequency unit {unit!r}. Supported units: {list(UNIT_TO_HZ)}."
-        )
-    return UNIT_TO_HZ[unit] / UNIT_TO_HZ["GHz"]
 
 
 # frozen=True: the fields cannot be reassigned after creation.
@@ -107,6 +98,32 @@ class QubitSpectrum:
             f"E1-E0={self.energies[1]:.6g} GHz)"
         )
 
+    def plot(self, levels: int = 3, qubit=None, axes=None):
+        """Plot the lowest levels and the matrix elements of the coupling operator.
+
+        Left panel: the levels |m>, labelled with (E_m - E_0)/h. If ``qubit`` is
+        given, also its potential U(phi), with each level drawn where it lies above
+        the potential. Right panel: |<m|O|n>| for the levels shown.
+
+        Parameters
+        ----------
+        levels : int, default 3
+            Number of levels to show, |0> ... |levels - 1>.
+        qubit : scqubits qubit object, optional
+            The qubit this spectrum was built from, to draw its potential. It must
+            have a ``potential(phi)`` method of one phase variable (for example
+            Transmon or Fluxonium), and its energies must match the spectrum.
+        axes : pair of matplotlib Axes, optional
+            Axes to draw on. By default a new figure with two panels is made.
+
+        Returns
+        -------
+        tuple of two matplotlib.axes.Axes
+        """
+        from .plotting import plot_spectrum  # matplotlib is imported only here
+
+        return plot_spectrum(self, levels=levels, qubit=qubit, axes=axes)
+
     @classmethod
     def from_scqubits(
         cls, qubit, num_levels: int = 50, operator: str = "n_operator"
@@ -165,7 +182,7 @@ class QubitSpectrum:
         matrix = evecs.conj().T @ native @ evecs
 
         # Convert from the active scqubits units to GHz.
-        to_ghz = _factor_to_ghz(scq.get_units())
+        to_ghz = factor_to_ghz(scq.get_units())
         label = f"{type(qubit).__name__}, operator={operator}"
         return cls(energies=np.asarray(evals) * to_ghz, coupling=matrix, label=label)
 
@@ -190,7 +207,7 @@ class QubitSpectrum:
         -------
         QubitSpectrum
         """
-        to_ghz = _factor_to_ghz(units)
+        to_ghz = factor_to_ghz(units)
         return cls(
             energies=np.asarray(energies, dtype=float) * to_ghz,
             coupling=coupling,

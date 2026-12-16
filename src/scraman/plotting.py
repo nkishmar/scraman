@@ -1,0 +1,362 @@
+"""Plotting functions behind ``QubitSpectrum.plot`` and ``Environment.plot``.
+
+matplotlib is imported only when a plot is made, so the rest of the package
+works without it. Every function returns the matplotlib Axes it drew on and
+never calls ``plt.show()``: in Jupyter the figure appears by itself; in a script,
+call ``matplotlib.pyplot.show()`` once at the end.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from .units import RESISTANCE_QUANTUM, factor_to_ghz
+
+# Colours: the potential in red; |0> and |1> in black; higher levels in slightly
+# dimmer greys.
+_POTENTIAL_COLOR = "#EE3B26"
+_LOW_LEVEL_COLOR = "black"
+_LABEL_GREY = "0.35"  # labels of the higher levels: dark enough to read on white
+
+# Resolution of the figures that these functions create, in dots per inch.
+_DPI = 200
+
+# Font sizes (points): axis labels and titles, annotations, tick labels.
+_SIZE_LABEL, _SIZE_NOTE, _SIZE_TICK = 10, 9, 8
+
+# Above this many data points in view, Environment.plot marks the data grid with
+# ticks along the frequency axis instead of markers on the curve.
+_MAX_MARKERS = 300
+
+
+# --------------------------------------------------------------------------
+# QubitSpectrum
+# --------------------------------------------------------------------------
+
+def plot_spectrum(spectrum, levels=3, qubit=None, axes=None):
+    """Plot the lowest levels of a spectrum and their coupling matrix elements.
+
+    See ``QubitSpectrum.plot`` for the parameters. Returns the two Axes.
+    """
+    import matplotlib.pyplot as plt
+
+    levels = int(levels)
+    if not 1 <= levels <= spectrum.num_levels:
+        raise ValueError(
+            f"levels must be between 1 and the number of stored levels, "
+            f"{spectrum.num_levels}; got {levels}."
+        )
+    if qubit is not None:  # check before any figure is made
+        _check_qubit(spectrum, qubit, levels)
+
+    created = axes is None
+    if created:
+        fig, axes = plt.subplots(
+            1, 2, figsize=(7.2, 3.0), dpi=_DPI, gridspec_kw={"width_ratios": [1.5, 1.0]}
+        )
+    ax_levels, ax_matrix = axes
+
+    energies = spectrum.energies[:levels]
+    colors = _level_colors(levels)
+    if qubit is None:
+        _draw_ladder(ax_levels, energies, colors)
+    else:
+        _draw_potential(ax_levels, qubit, levels, colors)
+    _label_levels(ax_levels, energies, colors)
+    _draw_matrix(ax_matrix, spectrum.coupling[:levels, :levels])
+
+    if created:
+        ax_levels.figure.tight_layout()
+    return ax_levels, ax_matrix
+
+
+def _level_colors(levels):
+    colors = []
+    for m in range(levels):
+        if m < 2:
+            colors.append(_LOW_LEVEL_COLOR)
+        else:  # greys from 0.45 (|2>) to 0.65 (highest level shown)
+            fraction = (m - 2) / max(1, levels - 3)
+            colors.append(f"{0.45 + 0.2 * fraction:.3f}")
+    return colors
+
+
+def _draw_ladder(ax, energies, colors):
+    """Levels as horizontal lines, without a potential."""
+    ax.hlines(energies, 0.1, 0.9, colors=colors, linewidth=2.0)
+    span = max(energies[-1] - energies[0], 1e-9)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(energies[0] - 0.08 * span, energies[-1] + 0.12 * span)
+    ax.set_xticks([])
+    for side in ("top", "right", "bottom"):
+        ax.spines[side].set_visible(False)
+    ax.set_ylabel(r"$(E_m - E_0)/h$ (GHz)", fontsize=_SIZE_LABEL)
+    ax.tick_params(labelsize=_SIZE_TICK)
+    ax.set_title("Energy levels", loc="left", fontsize=_SIZE_LABEL)
+
+
+def _check_qubit(spectrum, qubit, levels):
+    """Check that ``qubit`` has a one-variable potential and matches the spectrum."""
+    import scqubits as scq
+
+    message = (f"{type(qubit).__name__} has no potential(phi) of one phase variable; "
+               f"plotting the potential needs a qubit such as Transmon or Fluxonium.")
+    if not callable(getattr(qubit, "potential", None)):
+        raise ValueError(message)
+    try:
+        values = np.asarray(qubit.potential(np.zeros(3)), dtype=float)
+    except TypeError:
+        raise ValueError(message) from None
+    if values.shape != (3,):
+        raise ValueError(message)
+
+    to_ghz = factor_to_ghz(scq.get_units())
+    evals = np.asarray(qubit.eigenvals(evals_count=levels), dtype=float) * to_ghz
+    shifted = evals - evals[0]
+    tolerance = 1e-6 * max(1.0, float(np.max(np.abs(shifted))))
+    if np.max(np.abs(shifted - spectrum.energies[:levels])) > tolerance:
+        raise ValueError(
+            "The energies of this qubit do not match the spectrum. Pass the qubit "
+            "the spectrum was built from, with the same parameters."
+        )
+
+
+def _draw_potential(ax, qubit, levels, colors):
+    """Potential U(phi) with each level drawn where E_m > U(phi)."""
+    import scqubits as scq
+    from matplotlib.ticker import FuncFormatter, MultipleLocator
+
+    to_ghz = factor_to_ghz(scq.get_units())
+    evals = np.asarray(qubit.eigenvals(evals_count=levels), dtype=float) * to_ghz
+    shifted = evals - evals[0]
+
+    # Potential relative to E_0, on a wide grid first, to find the region below
+    # the highest level shown (plus a margin).
+    search = np.linspace(-8 * np.pi, 8 * np.pi, 16001)
+    potential = np.asarray(qubit.potential(search), dtype=float) * to_ghz - evals[0]
+    top = shifted[-1]
+    bottom = float(np.min(potential))
+    margin = 0.25 * max(top - bottom, 1e-9)
+    below = np.nonzero(potential <= top + margin)[0]
+    if below[0] == 0 or below[-1] == search.size - 1:
+        phi_min, phi_max = -np.pi, np.pi  # the levels reach the edge: periodic potential
+    else:
+        phi_min, phi_max = search[below[0]], search[below[-1]]
+        pad = 0.05 * (phi_max - phi_min)
+        phi_min, phi_max = phi_min - pad, phi_max + pad
+
+    phi = np.linspace(phi_min, phi_max, 4001)
+    potential = np.asarray(qubit.potential(phi), dtype=float) * to_ghz - evals[0]
+    ax.plot(phi, potential, color=_POTENTIAL_COLOR, linewidth=1.8, zorder=1)
+    for m in range(levels):
+        segment = np.where(potential <= shifted[m], shifted[m], np.nan)
+        ax.plot(phi, segment, color=colors[m], linewidth=1.8, zorder=2)
+
+    ax.set_xlim(phi_min, phi_max)
+    ax.set_ylim(bottom - 0.06 * (top + margin - bottom), top + margin)
+    step = np.pi if phi_max - phi_min <= 6 * np.pi else 2 * np.pi
+    ax.xaxis.set_major_locator(MultipleLocator(step))
+    ax.xaxis.set_major_formatter(FuncFormatter(_pi_ticks))
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.set_xlabel(r"Phase $\varphi$", fontsize=_SIZE_LABEL)
+    ax.set_ylabel(r"$(E - E_0)/h$ (GHz)", fontsize=_SIZE_LABEL)
+    ax.tick_params(labelsize=_SIZE_TICK)
+    ax.set_title(
+        rf"{type(qubit).__name__}: potential $U(\varphi)$ and levels",
+        loc="left", fontsize=_SIZE_LABEL,
+    )
+    # Identify the red curve directly: label its right branch near the top,
+    # just inside the well.
+    label_height = top + 0.75 * margin
+    crossing = phi[np.nonzero(potential <= label_height)[0][-1]]
+    ax.annotate(
+        r"$U(\varphi)$", xy=(crossing, label_height), xytext=(-6, 0),
+        textcoords="offset points", ha="right", va="center",
+        color=_POTENTIAL_COLOR, fontsize=_SIZE_NOTE,
+    )
+
+
+def _pi_ticks(x, _position):
+    k = int(round(x / np.pi))
+    if abs(x - k * np.pi) > 1e-9:
+        return ""
+    return {0: "0", 1: r"$\pi$", -1: r"$-\pi$"}.get(k, rf"${k}\pi$")
+
+
+def _label_levels(ax, energies, colors):
+    """Label each level, outside the right edge, with |m> and (E_m - E_0)/h."""
+    y_min, y_max = ax.get_ylim()
+    gap = 0.075 * (y_max - y_min)  # minimum vertical distance between labels
+    positions = _spread(energies, gap)
+    transform = ax.get_yaxis_transform()  # x in axes fraction, y in data
+    for m, (energy, position) in enumerate(zip(energies, positions)):
+        text_color = colors[m] if m < 2 else _LABEL_GREY
+        ax.annotate(
+            rf"$|{m}\rangle$  {_format_ghz(energy)}",
+            xy=(1.0, energy), xycoords=transform,
+            xytext=(1.04, position), textcoords=transform,
+            va="center", ha="left", fontsize=_SIZE_NOTE, color=text_color,
+            arrowprops=dict(arrowstyle="-", color=text_color, linewidth=0.6,
+                            shrinkA=0, shrinkB=0),
+            annotation_clip=False,
+        )
+
+
+def _spread(values, gap):
+    """Move label positions upward, in order, until neighbours are >= gap apart."""
+    values = np.asarray(values, dtype=float)
+    order = np.argsort(values)
+    spread = values[order].copy()
+    for k in range(1, spread.size):
+        spread[k] = max(spread[k], spread[k - 1] + gap)
+    result = np.empty_like(spread)
+    result[order] = spread
+    return result
+
+
+def _format_ghz(value):
+    """Format an energy in GHz with at most three digits after the decimal point."""
+    text = f"{value:.3f}".rstrip("0").rstrip(".")
+    return f"{'0' if text in ('', '-0') else text} GHz"
+
+
+def _draw_matrix(ax, matrix):
+    """Table of |<m|O|n>| with the values printed in the cells."""
+    values = np.abs(matrix)
+    size = values.shape[0]
+    largest = float(values.max()) if values.max() > 0 else 1.0
+    ax.imshow(values, cmap="Blues", vmin=0.0, vmax=largest)
+    if size <= 8:
+        for m in range(size):
+            for n in range(size):
+                value = values[m, n]
+                text = "0" if value < 1e-10 * largest else f"{value:.2g}"
+                color = "white" if value > 0.6 * largest else "black"
+                ax.text(n, m, text, ha="center", va="center", fontsize=_SIZE_TICK, color=color)
+    kets = [rf"$|{m}\rangle$" for m in range(size)]
+    ax.set_xticks(range(size), kets)
+    ax.set_yticks(range(size), kets)
+    ax.tick_params(labelsize=_SIZE_TICK, length=0)
+    ax.set_title(r"Coupling $|\langle m|O|n\rangle|$", loc="left", fontsize=_SIZE_LABEL)
+
+
+# --------------------------------------------------------------------------
+# Environment
+# --------------------------------------------------------------------------
+
+def plot_environment(environment, frequencies=None, ax=None, show_data=True,
+                     show_labels=True, logy=True, figsize=(6.0, 2.8), title=None,
+                     **line_kwargs):
+    """Plot Re Z_J(f) of an environment. See ``Environment.plot``. Returns the Axes."""
+    import matplotlib.pyplot as plt
+
+    if frequencies is None:  # decided before any figure is made
+        frequencies = _default_frequencies(environment)
+    else:
+        frequencies = np.sort(np.asarray(frequencies, dtype=float).ravel())
+    impedance = RESISTANCE_QUANTUM * environment.r(frequencies)
+
+    created = ax is None
+    if created:
+        _, ax = plt.subplots(figsize=figsize, dpi=_DPI)
+
+    line_kwargs.setdefault("color", "black")
+    line_kwargs.setdefault("linewidth", 1.2)
+    (line,) = ax.plot(frequencies, impedance, **line_kwargs)
+
+    if show_data and environment.data is not None:
+        grid = environment.data[0]
+        in_view = grid[(grid >= frequencies[0]) & (grid <= frequencies[-1])]
+        if in_view.size <= _MAX_MARKERS:  # the data points, on the curve
+            ax.plot(in_view, RESISTANCE_QUANTUM * environment.r(in_view), "o",
+                    markersize=2.5, markerfacecolor="white", markeredgewidth=0.7,
+                    markeredgecolor=line.get_color(), zorder=line.get_zorder() + 1)
+        else:  # too many to show on the curve: short ticks along the bottom
+            ax.plot(in_view, np.zeros(in_view.size), "|", markersize=5,
+                    markeredgewidth=0.5, color=line.get_color(), alpha=0.4,
+                    transform=ax.get_xaxis_transform(), clip_on=False)
+
+    if logy:
+        ax.set_yscale("log")
+    if show_labels and environment.modes is not None:
+        _annotate_modes(ax, environment, frequencies, logy)
+
+    ax.set_xlabel("Frequency $f$ (GHz)", fontsize=_SIZE_LABEL)
+    ax.set_ylabel(r"$\mathrm{Re}\,Z_J$ ($\Omega$)", fontsize=_SIZE_LABEL)
+    ax.tick_params(labelsize=_SIZE_TICK)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    if title is None and created:
+        title = environment.label
+    if title:
+        ax.set_title(title, loc="left", fontsize=_SIZE_LABEL)
+    if "label" in line_kwargs:
+        ax.legend(frameon=False, fontsize=_SIZE_NOTE)
+    if created:
+        ax.figure.tight_layout()
+    return ax
+
+
+def _default_frequencies(environment):
+    """Frequencies (GHz) that show everything the environment was built from."""
+    if environment.data is not None:
+        # The data grid, with a few points inside each interval to show the interpolation.
+        grid = environment.data[0]
+        per_interval = int(np.clip(200_000 // grid.size, 1, 8))
+        index = np.linspace(0, grid.size - 1, (grid.size - 1) * per_interval + 1)
+        return np.interp(index, np.arange(grid.size), grid)
+    if environment.modes is not None:
+        # All modes with some room around them, sampled densely near each peak.
+        mode_frequency, mode_linewidth, _ = environment.modes
+        low = min(0.8 * mode_frequency.min(), np.min(mode_frequency - 10 * mode_linewidth))
+        high = max(1.2 * mode_frequency.max(), np.max(mode_frequency + 10 * mode_linewidth))
+        low = max(low, 0.01 * mode_frequency.min())
+        samples = [np.linspace(low, high, 4001)]
+        for f_s, kappa_s in zip(mode_frequency, mode_linewidth):
+            samples.append(np.linspace(f_s - 20 * kappa_s, f_s + 20 * kappa_s, 801))
+        samples = np.concatenate(samples)
+        return np.unique(samples[(samples >= low) & (samples <= high)])
+    f_min, f_max = environment.frequency_range
+    if np.isfinite(f_min) and np.isfinite(f_max):
+        return np.linspace(max(f_min, 1e-9), f_max, 4001)
+    raise ValueError(
+        "This environment has neither data nor modes to choose a frequency range "
+        "from; pass the frequencies to plot, e.g. frequencies=np.linspace(1, 12, 2001)."
+    )
+
+
+def _annotate_modes(ax, environment, frequencies, logy):
+    """Write f_k, kappa_k and g_k above each Lorentzian peak in view.
+
+    The modes are numbered k = 1, 2, ... in the order given to ``lorentzian``.
+    """
+    mode_frequency, mode_linewidth, mode_coupling = environment.modes
+    peaks = []
+    for k, (f_k, kappa_k, g_k) in enumerate(
+        zip(mode_frequency, mode_linewidth, mode_coupling), start=1
+    ):
+        if not frequencies[0] <= f_k <= frequencies[-1]:
+            continue
+        peak = RESISTANCE_QUANTUM * environment.r(f_k)
+        peaks.append(peak)
+        ax.annotate(
+            rf"$f_{{{k}}}$ = {_format_frequency(f_k)}" "\n"
+            rf"$\kappa_{{{k}}}/2\pi$ = {_format_frequency(kappa_k)}, "
+            rf"$g_{{{k}}}/2\pi$ = {_format_frequency(g_k)}",
+            xy=(f_k, peak), xytext=(5, 2), textcoords="offset points",
+            ha="left", va="bottom", fontsize=_SIZE_TICK,
+        )
+    if peaks:  # make room above the highest peak for its text
+        y_min, y_max = ax.get_ylim()
+        ax.set_ylim(y_min, max(y_max, max(peaks) * (30 if logy else 1.35)))
+
+
+def _format_frequency(value_ghz):
+    """Format a frequency given in GHz with a suitable unit."""
+    value_ghz = float(value_ghz)
+    if abs(value_ghz) >= 1:
+        return f"{value_ghz:.4g} GHz"
+    if abs(value_ghz) >= 1e-3:
+        return f"{1e3 * value_ghz:.3g} MHz"
+    return f"{1e6 * value_ghz:.3g} kHz"
