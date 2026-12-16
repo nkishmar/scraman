@@ -4,8 +4,6 @@
 
 ![Rates of transitions out of the first excited state of a transmon as the drive frequency is swept](https://raw.githubusercontent.com/nkishmar/scraman/main/docs/images/transmon_rates_vs_drive.gif)
 
-## Why you should use scraman
-
 Here is why you should use scraman:
 
 - **Interfaces with scqubits**
