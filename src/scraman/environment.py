@@ -7,21 +7,23 @@ function of frequency,
     r(f) = Re Z_J(2 pi f) / R_Q,        R_Q = h / e^2,
 
 where Z_J is the impedance seen at the junction port when all elements of the
-qubit potential U(phi) are removed (for a fluxonium: the junction and the
-superinductance) and every linear element, capacitances included, is kept.
-The spectral density of the theory notes is rho(omega) = 8 omega r(omega), and a
-process that absorbs p drive photons and emits one photon into the environment at
-frequency f_out has the rate
+qubit potential U(phi) (phi is the junction phase) are removed (for a fluxonium:
+the junction and the superinductance) and every linear element, capacitances
+included, is kept, and h is Planck's constant and e the elementary charge. The
+spectral density is rho(omega) = 8 omega r(omega) (Sec. 2.3 of the theory note),
+and a process that takes the qubit from level |i> to level |f>, absorbs p drive
+photons and emits one photon into the environment at frequency f_out has the rate
 
     Gamma = 2 pi rho(2 pi f_out) Lambda^(2|p|) |F_P|^2,
 
-where Lambda is the drive strength (an angular frequency) and F_P the transition
+where Lambda is the drive strength (an angular frequency) and F_P the reduced
 amplitude of the process (in units of 1 / angular frequency^|p|). For p = 0 this
 is the Purcell decay i -> f, with F_P = <f|N|i>.
 
 Consistency with the qubit model: its charging energy must belong to the
 high-frequency capacitance of the same port, E_C = e^2 / (2 C_inf), with
-C_inf = lim_{omega -> infinity} Im Y_J(omega) / omega.
+C_inf = lim_{omega -> infinity} Im Y_J(omega) / omega and Y_J = 1 / Z_J the
+admittance at the port.
 """
 
 from __future__ import annotations
@@ -186,11 +188,14 @@ class Environment:
         -----
         Between grid points the real and imaginary parts of Y_J are interpolated
         linearly, and r = Re(1 / Y_J) / R_Q is computed from the interpolated
-        value. Near a mode Re Z_J is a Lorentzian of width kappa_s, while Y_J is
-        approximately G_s + 2i C_s (omega - omega_s) with kappa_s = G_s / C_s, and
-        stays close to linear up to the nearest pole of Y_J (for a capacitively
-        coupled resonator, about eta^2 omega_s / 2 below the mode, usually several
-        linewidths away). Interpolating Y_J therefore needs fewer grid points than
+        value. Near a mode of angular frequency omega_s, Re Z_J is a Lorentzian whose
+        width is the mode's energy decay rate kappa_s, while Y_J is approximately
+        G_s + 2i C_s (omega - omega_s), with G_s = Re Y_J(omega_s), C_s half the slope
+        of Im Y_J at omega_s, and kappa_s = G_s / C_s. Y_J stays close to linear up to
+        the nearest pole of Y_J: for a capacitively coupled resonator about
+        eta^2 omega_s / 2 below the mode, with eta^2 = C_c^2 / [(C_q + C_c)(C_r + C_c)]
+        in the notation of the theory note (Appendix A), usually several linewidths
+        away. Interpolating Y_J therefore needs fewer grid points than
         interpolating Z_J would, but the grid must still resolve that distance.
         Check convergence by repeating the calculation on a thinned grid.
         Outside the grid, r is NaN. A passive network has Re Y_J >= 0; a warning

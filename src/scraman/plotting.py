@@ -1,4 +1,4 @@
-"""Plotting functions behind ``QubitSpectrum.plot``, ``Environment.plot`` and ``Drive.plot``.
+"""Plotting functions behind the ``plot`` methods of the package's classes.
 
 matplotlib is imported only when a plot is made, so the rest of the package
 works without it. Every function returns the matplotlib Axes it drew on and
@@ -437,12 +437,167 @@ def plot_drive(drive, spectrum, transition=(0, 1), frequencies=None, ax=None,
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
     if title is None and created:
-        title = rf"Stark coefficient $\Delta K_{{{b}{a}}} = K_{b} - K_{a}$ of the {a}$\to${b} transition"
+        title = rf"AC Stark coefficient $\Delta K_{{{b}{a}}} = K_{b} - K_{a}$ of the {a}$\to${b} transition"
     if title:
         ax.set_title(title, loc="left", fontsize=_SIZE_LABEL)
     if created:
         ax.figure.tight_layout()
     return ax
+
+
+# --------------------------------------------------------------------------
+# Rates
+# --------------------------------------------------------------------------
+
+# One colour per number p of drive photons (colour-blind-safe palette); p = 0,
+# the Purcell decay, in grey.
+_PHOTON_COLORS = {0: "0.45", 1: "#0072B2", 2: "#009E73", 3: "#CC79A7",
+                  -1: "#E69F00", -2: "#D55E00", -3: "#8C564B"}
+_FINAL_COLORS = ["#0072B2", "#E69F00", "#009E73", "#CC79A7", "#D55E00", "#56B4E9", "#8C564B", "0.45"]
+_TOTAL_COLOR = "0.25"       # bars of total rates (the total line of a sweep is black)
+_SHADE_STRONG = "#EE3B26"  # perturbation parameter above the threshold
+_SHADE_UNDEFINED = "0.5"   # no drive strength reproduces the held AC Stark shift
+
+
+def _photon_label(p):
+    return "$p=0$ (Purcell)" if p == 0 else rf"$p={p:+d}$"
+
+
+def plot_rate_table(table, by_photons=False, ax=None, figsize=(7.2, 3.0), title=None):
+    """Bar chart of the rates into each final level. See ``RateTable.plot``."""
+    import matplotlib.pyplot as plt
+
+    rate = table.rate
+    known = np.isfinite(rate) & (rate > 0)
+    if not np.any(known):
+        raise ValueError("The table has no process with a positive, known rate to plot.")
+    largest = float(rate[known].max())
+    shown = known & (rate >= 1e-12 * largest)  # drop rates that only cancellation leaves
+    finals = np.unique(table.final[shown])
+    totals = np.array([rate[shown & (table.final == f)].sum() for f in finals])
+    width = 0.6
+
+    created = ax is None
+    if created:
+        _, ax = plt.subplots(figsize=figsize, dpi=_DPI)
+    if by_photons:
+        # Side by side, one bar per p, in a group per final level. (Stacking the
+        # contributions would mislead on the logarithmic scale.)
+        photon_values = np.unique(table.photons[shown])
+        position = {int(f): k for k, f in enumerate(finals)}
+        group_width = 0.8 / photon_values.size
+        for group, p in enumerate(photon_values):
+            select = shown & (table.photons == p)
+            offset = (group - (photon_values.size - 1) / 2) * group_width
+            x = [position[int(f)] + offset for f in table.final[select]]
+            ax.bar(x, rate[select], width=0.92 * group_width, color=_PHOTON_COLORS.get(int(p), "0.6"),
+                   label=_photon_label(int(p)))
+        ax.legend(title="drive photons", loc="upper left", bbox_to_anchor=(1.01, 1.0), frameon=False,
+                  fontsize=_SIZE_NOTE, title_fontsize=_SIZE_NOTE)
+        lowest, highest = float(rate[shown].min()), largest
+    else:
+        ax.bar(np.arange(finals.size), totals, width=width, color=_TOTAL_COLOR)
+        lowest, highest = float(totals.min()), float(totals.max())
+
+    ax.set_yscale("log")
+    ax.set_ylim(lowest / 3, highest * 3)
+    ax.set_xticks(range(finals.size), [rf"$|{f}\rangle$" for f in finals])
+    ax.set_xlabel("Final level", fontsize=_SIZE_LABEL)
+    ax.set_ylabel(r"Rate $\Gamma$ (s$^{-1}$)", fontsize=_SIZE_LABEL)
+    ax.tick_params(labelsize=_SIZE_TICK)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    if title is None and created:
+        title = (rf"Rates out of $|{table.initial}\rangle$: $f_d$ = {_format_frequency(table.drive.frequency)}, "
+                 rf"$\Lambda/2\pi$ = {_format_frequency(table.drive.strength)}, "
+                 rf"total {table.total:.3g} s$^{{-1}}$")
+    if title:
+        ax.set_title(title, loc="left", fontsize=_SIZE_LABEL)
+    if created:
+        ax.figure.tight_layout()
+    return ax
+
+
+def plot_sweep(sweep, by="total", top=5, ax=None, figsize=(7.2, 3.0), title=None):
+    """Rates against the drive frequency. See ``FrequencySweep.plot``."""
+    import matplotlib.pyplot as plt
+
+    from .drive import PERTURBATION_WARNING_THRESHOLD
+
+    if by not in ("photons", "final", "total"):
+        raise ValueError(f'by must be "photons", "final" or "total"; got {by!r}.')
+    frequencies = sweep.frequencies
+    curves = []  # (values, label, color)
+    if by == "photons":
+        for p, values in sweep.by_photons().items():
+            if np.nanmax(values, initial=0.0) > 0:
+                curves.append((values, _photon_label(p), _PHOTON_COLORS.get(p, "0.6")))
+    elif by == "final":
+        data = sweep.by_final()
+        peaks = {f: np.nanmax(values, initial=0.0) for f, values in data.items()}
+        ranked = [f for f in sorted(peaks, key=peaks.get, reverse=True) if peaks[f] > 0][: int(top)]
+        for k, f in enumerate(ranked):
+            curves.append((data[f], rf"to $|{f}\rangle$", _FINAL_COLORS[k % len(_FINAL_COLORS)]))
+    total = sweep.total
+
+    created = ax is None
+    if created:
+        _, ax = plt.subplots(figsize=figsize, dpi=_DPI)
+    for values, label, color in curves:
+        ax.plot(frequencies, values, color=color, linewidth=1.0, label=label)
+    ax.plot(frequencies, total, color="black", linewidth=1.6, label="total")
+
+    # Shaded regions: drive too strong for leading order; held AC Stark shift not reproducible.
+    parameter = sweep.perturbation_parameter
+    _shade(ax, frequencies, np.isfinite(parameter) & (parameter > PERTURBATION_WARNING_THRESHOLD),
+           _SHADE_STRONG, 0.12, f"perturbation parameter > {PERTURBATION_WARNING_THRESHOLD}")
+    if sweep.hold == "stark_shift":
+        _shade(ax, frequencies, ~np.isfinite(sweep.strength_squared), _SHADE_UNDEFINED, 0.25,
+               "held AC Stark shift not reproducible")
+    ax.axvline(sweep.drive.frequency, color="0.3", linestyle=":", linewidth=0.9, label="reference drive")
+
+    # Vertical range: from the smallest rate shown up to a few decades above the
+    # typical total, so that the divergent spikes at multiphoton resonances run off
+    # the top instead of compressing everything else.
+    values = np.concatenate([total] + [c[0] for c in curves])
+    positive = values[np.isfinite(values) & (values > 0)]
+    total_positive = total[np.isfinite(total) & (total > 0)]
+    ax.set_yscale("log")
+    if positive.size:
+        top_value = positive.max()
+        if total_positive.size:
+            top_value = min(top_value, 1e3 * np.percentile(total_positive, 99))
+        ax.set_ylim(max(positive.min(), 1e-12 * top_value) / 3, top_value * 3)
+    ax.set_xlim(frequencies[0], frequencies[-1])
+    ax.set_xlabel("Drive frequency $f_d$ (GHz)", fontsize=_SIZE_LABEL)
+    ax.set_ylabel(r"Rate (s$^{-1}$)", fontsize=_SIZE_LABEL)
+    ax.tick_params(labelsize=_SIZE_TICK)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), frameon=False, fontsize=_SIZE_NOTE)
+    if title is None and created:
+        a, b = sweep.transition
+        held = (rf"AC Stark shift of {a}$\to${b} held at {1e3 * sweep.stark_shift:.3g} MHz"
+                if sweep.hold == "stark_shift"
+                else rf"$\Lambda/2\pi$ held at {_format_frequency(sweep.drive.strength)}")
+        title = rf"Rates out of $|{sweep.initial}\rangle$; {held}"
+    if title:
+        ax.set_title(title, loc="left", fontsize=_SIZE_LABEL)
+    if created:
+        ax.figure.tight_layout()
+    return ax
+
+
+def _shade(ax, x, mask, color, alpha, label):
+    """Shade the runs of consecutive points where ``mask`` is True."""
+    if not np.any(mask):
+        return
+    edges = np.concatenate([[x[0]], (x[1:] + x[:-1]) / 2, [x[-1]]])  # cell boundaries
+    change = np.diff(np.concatenate([[0], mask.astype(int), [0]]))
+    starts, stops = np.nonzero(change == 1)[0], np.nonzero(change == -1)[0]
+    for k, (start, stop) in enumerate(zip(starts, stops)):
+        ax.axvspan(edges[start], edges[stop], color=color, alpha=alpha, linewidth=0,
+                   label=label if k == 0 else None)
 
 
 def _format_frequency(value_ghz):

@@ -9,7 +9,7 @@ A ``QubitSpectrum`` holds
 
 It describes the bare qubit only. Coupling strengths do not appear here: they
 enter through the environment (the spectral density) and through the drive
-(the Stark-shift calibration).
+(the AC-Stark-shift calibration).
 """
 
 from __future__ import annotations
@@ -102,8 +102,8 @@ class QubitSpectrum:
         """Plot the lowest levels and the matrix elements of the coupling operator.
 
         Left panel: the levels |m>, labelled with (E_m - E_0)/h. If ``qubit`` is
-        given, also its potential U(phi), with each level drawn where it lies above
-        the potential. Right panel: |<m|O|n>| for the levels shown.
+        given, also its potential U(phi) as a function of the phase phi, with each level
+        drawn where it lies above the potential. Right panel: |<m|O|n>| for the levels shown.
 
         Parameters
         ----------

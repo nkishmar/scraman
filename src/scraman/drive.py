@@ -9,14 +9,15 @@ lambda_d, enters every rate through the drive strength
 or equivalently through the classical term 2 Lambda N cos(omega_d t) in the qubit
 Hamiltonian. A ``Drive`` stores f_d and (Lambda / 2 pi)^2, in GHz and GHz^2.
 
-To second order in Lambda, the drive shifts the level |m> by
+To second order in Lambda, the drive shifts the level |m>, of energy E_m, by the
+AC Stark shift
 
     delta E_m = 2 Lambda^2 K_m(omega_d),
     K_m(omega) = sum_{n != m} E_mn |N_mn|^2 / (E_mn^2 - omega^2),
 
-with E_mn = E_m - E_n and N_mn = <m|N|n>. The shift of the transition a -> b,
-delta omega_ba = 2 Lambda^2 (K_b - K_a), calibrates Lambda from a measured AC Stark
-shift. These formulas keep their form when every frequency is in GHz (that is,
+with E_mn = E_m - E_n and N_mn = <m|N|n>. The AC Stark shift of the transition
+a -> b, delta omega_ba = 2 Lambda^2 Delta K_ba(omega_d) with Delta K_ba = K_b - K_a,
+calibrates Lambda from a measured value (Sec. 2.4 of the theory note). These formulas keep their form when every frequency is in GHz (that is,
 divided by 2 pi), which is how they are evaluated here.
 """
 
@@ -185,13 +186,13 @@ class Drive:
         strength_squared = float(stark_shift) * to_ghz / (2.0 * delta_k)
         if strength_squared < 0:
             raise ValueError(
-                f"The measured Stark shift ({stark_shift} {units}) and Delta K_{b}{a} at "
+                f"The measured AC Stark shift ({stark_shift} {units}) and Delta K_{b}{a} at "
                 f"the drive frequency ({delta_k:.4g} 1/GHz) have opposite signs: the "
                 f"qubit model predicts a shift of the other sign. Check the transition "
                 f"and the qubit parameters."
             )
         if not label:
-            label = f"Stark shift of {a}->{b}"
+            label = f"AC Stark shift of {a}->{b}"
         drive = cls(frequency_ghz, strength_squared, label)
         drive._warn_if_strong(spectrum, levels=max(a, b) + 1)
         return drive
@@ -238,7 +239,7 @@ class Drive:
         return drive
 
     def stark_shifts(self, spectrum):
-        """Leading-order shifts delta E_m / h = 2 (Lambda/2pi)^2 K_m(f_d) of all levels, in GHz."""
+        """Leading-order AC Stark shifts delta E_m / h = 2 (Lambda/2pi)^2 K_m(f_d) of all levels, in GHz."""
         return 2.0 * self.strength_squared * stark_coefficients(spectrum, self.frequency)
 
     def perturbation_parameter(self, spectrum, levels: int = 10):
@@ -247,7 +248,7 @@ class Drive:
         The perturbation series in the drive is an expansion in
         Lambda |N_mn| / |E_mn +- omega_d|. This returns its largest value over the
         levels m = 0 ... levels - 1 and all n != m of the spectrum. Leading-order
-        results (the Stark-shift calibration and the rates) are reliable only when it
+        results (the AC-Stark-shift calibration and the rates) are reliable only when it
         is small; their relative corrections are of order its square.
 
         Parameters
@@ -336,13 +337,13 @@ def _delta_k(spectrum, a, b, frequency_ghz):
     if not (np.isfinite(k_a) and np.isfinite(k_b)):
         raise ValueError(
             f"The frequency {frequency_ghz:.6g} GHz coincides with a transition of level "
-            f"{a} or {b}: the leading-order Stark shift diverges there."
+            f"{a} or {b}: the leading-order AC Stark shift diverges there."
         )
     delta_k = k_b - k_a
     if abs(delta_k) <= 1e-12 * max(abs(k_a), abs(k_b), 1e-300):
         raise ValueError(
             f"Delta K_{b}{a} vanishes at {frequency_ghz:.6g} GHz: the model predicts no "
-            f"Stark shift of this transition (as for a harmonic oscillator), so the "
+            f"AC Stark shift of this transition (as for a harmonic oscillator), so the "
             f"shift cannot calibrate the drive."
         )
     return float(delta_k)
