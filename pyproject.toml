@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scraman"
+dynamic = ["version"]
+description = "Rates of leakage errors in superconducting qubits due to inelastic scattering of drive photons"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Mykola Kishmar", email = "mk4655@columbia.edu" }]
+keywords = [
+    "superconducting qubits",
+    "transmon",
+    "fluxonium",
+    "readout",
+    "leakage",
+    "measurement-induced state transitions",
+    "circuit QED",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = [
+    "numpy>=1.23",
+    "matplotlib>=3.6",
+]
+
+[project.optional-dependencies]
+scqubits = ["scqubits>=4.0"]
+test = ["pytest>=7", "scqubits>=4.0"]
+dev = ["pytest>=7", "scqubits>=4.0", "build", "twine", "jupyter", "pyflakes"]
+
+[project.urls]
+Homepage = "https://github.com/nkishmar/scraman"
+Repository = "https://github.com/nkishmar/scraman"
+Issues = "https://github.com/nkishmar/scraman/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "scraman.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
