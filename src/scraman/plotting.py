@@ -518,7 +518,7 @@ def plot_rate_table(table, by_photons=False, ax=None, figsize=(7.2, 3.0), title=
     return ax
 
 
-def plot_sweep(sweep, by="total", top=5, ax=None, figsize=(7.2, 3.0), title=None):
+def plot_sweep(sweep, by="total", top=5, ax=None, figsize=(7.2, 3.0), title=None, purcell=False):
     """Rates against the drive frequency. See ``FrequencySweep.plot``."""
     import matplotlib.pyplot as plt
 
@@ -527,25 +527,30 @@ def plot_sweep(sweep, by="total", top=5, ax=None, figsize=(7.2, 3.0), title=None
     if by not in ("photons", "final", "total"):
         raise ValueError(f'by must be "photons", "final" or "total"; got {by!r}.')
     frequencies = sweep.frequencies
+    # The Purcell decay (p = 0) does not depend on the drive; leave it out unless asked for.
+    keep = np.ones(sweep.photons.shape, dtype=bool) if purcell else sweep.photons != 0
+    rates = sweep.rates[:, :, keep]
     curves = []  # (values, label, color)
     if by == "photons":
-        for p, values in sweep.by_photons().items():
+        for k, p in enumerate(sweep.photons[keep]):
+            values = sweep._masked(np.nansum(rates[:, :, k], axis=1))
             if np.nanmax(values, initial=0.0) > 0:
-                curves.append((values, _photon_label(p), _PHOTON_COLORS.get(p, "0.6")))
+                curves.append((values, _photon_label(int(p)), _PHOTON_COLORS.get(int(p), "0.6")))
     elif by == "final":
-        data = sweep.by_final()
+        data = {int(f): sweep._masked(np.nansum(rates[:, j, :], axis=1)) for j, f in enumerate(sweep.finals)}
         peaks = {f: np.nanmax(values, initial=0.0) for f, values in data.items()}
         ranked = [f for f in sorted(peaks, key=peaks.get, reverse=True) if peaks[f] > 0][: int(top)]
         for f in sorted(ranked):  # colour fixed by the level, so it is the same in every plot
             curves.append((data[f], rf"to $|{f}\rangle$", _FINAL_COLORS[f % len(_FINAL_COLORS)]))
-    total = sweep.total
+    total = sweep._masked(np.nansum(rates, axis=(1, 2)))
 
     created = ax is None
     if created:
         _, ax = plt.subplots(figsize=figsize, dpi=_DPI)
     for values, label, color in curves:
         ax.plot(frequencies, values, color=color, linewidth=1.0, label=label)
-    ax.plot(frequencies, total, color="black", linewidth=1.6, label="total")
+    ax.plot(frequencies, total, color="black", linewidth=1.6,
+            label="total" if purcell else "total without Purcell decay")
 
     # Shaded regions: drive too strong for leading order; held AC Stark shift not reproducible.
     parameter = sweep.perturbation_parameter

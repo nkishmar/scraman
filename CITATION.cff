@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use scraman in your work, please cite it as below."
+title: "scraman: rates of leakage errors in superconducting qubits due to inelastic scattering"
+type: software
+authors:
+  - family-names: Kishmar
+    given-names: Mykola
+    email: mk4655@columbia.edu
+repository-code: "https://github.com/nkishmar/scraman"
+url: "https://github.com/nkishmar/scraman"
+license: MIT
+version: 0.1.0
+keywords:
+  - superconducting qubits
+  - readout
+  - leakage
+  - measurement-induced state transitions
+  - circuit QED

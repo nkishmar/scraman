@@ -489,7 +489,7 @@ class FrequencySweep:
         drive = Drive(float(frequency), strength_squared, label=f"sweep, hold={self.hold}")
         return rate_table(self.spectrum, self.environment, drive, self.initial, self.max_photons)
 
-    def plot(self, by="total", top=5, ax=None, figsize=(7.2, 3.0), title=None):
+    def plot(self, by="total", top=5, ax=None, figsize=(7.2, 3.0), title=None, purcell=False):
         """Plot the rates against the drive frequency, on a logarithmic scale.
 
         Parameters
@@ -502,6 +502,11 @@ class FrequencySweep:
             Number of final levels shown with by="final".
         ax, figsize, title :
             As for the other plot methods.
+        purcell : bool, default False
+            Include the Purcell decay (the processes with p = 0). It does not depend
+            on the drive frequency, so by default it is left out and every curve,
+            the total included, shows only the drive-induced rates. The data
+            (``total``, ``by_photons``, ``by_final``) always include it.
 
         Regions where the perturbation parameter exceeds 0.3 are shaded; with
         hold="stark_shift", so are the frequencies where no drive strength
@@ -513,7 +518,7 @@ class FrequencySweep:
         """
         from .plotting import plot_sweep  # matplotlib is imported only here
 
-        return plot_sweep(self, by=by, top=top, ax=ax, figsize=figsize, title=title)
+        return plot_sweep(self, by=by, top=top, ax=ax, figsize=figsize, title=title, purcell=purcell)
 
     def _masked(self, values):
         return np.where(self.computed, values, np.nan)
