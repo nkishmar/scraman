@@ -1,0 +1,700 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,mathtools,bm}
+\usepackage{booktabs,array}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage[american]{circuitikz}
+\usetikzlibrary{decorations.pathmorphing,arrows.meta,positioning}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage[capitalise,nameinlink]{cleveref}
+
+\numberwithin{equation}{section}
+
+\newcommand{\ket}[1]{\lvert #1\rangle}
+\newcommand{\bra}[1]{\langle #1\rvert}
+\newcommand{\Rq}{R_Q}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\ii}{\mathrm{i}}
+\newcommand{\Rez}{\operatorname{Re}}
+\newcommand{\Imz}{\operatorname{Im}}
+\newcommand{\wout}{\omega_{\rm out}}
+\newcommand{\Wset}{\mathcal{W}}
+\newcommand{\vac}{\mathrm{vac}}
+\newcommand{\iso}{\mathrm{isl}}
+\newcommand{\wpole}{\omega_{\rm pole}}
+\newcommand{\Dpole}{\Delta_{\rm pole}}
+
+\newtcolorbox{modelbox}{colback=blue!3!white,colframe=blue!45!black,boxrule=0.6pt,arc=2pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,title=Model,fonttitle=\bfseries}
+
+\title{\textbf{Inelastic scattering of drive photons by a superconducting qubit}}
+\author{Theory notes accompanying the \texttt{scraman} package}
+\date{December 15, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+This note contains the derivation of the rate of measurement-induced state transitions in an arbitrary
+superconducting qubit capacitively coupled to a readout resonator that is itself connected to a
+transmission line. The rate of the process in which $p$ drive photons are absorbed and $q$ photons are
+emitted into the environment is obtained from the summation of $p+q$ leading terms in Fermi's golden
+rule. The information about the environment is contained in the real part of the impedance $Z_J(\omega)$
+seen by the qubit's nonlinear element. The information about the drive amplitude enters through the
+measured AC Stark shift. In the cases $(p,q)=(1,1)$, $(2,1)$ and $(1,2)$, the general result reproduces
+the known rates for the transmon and the fluxonium of Connolly \emph{et al.}~\cite{Connolly}.
+\end{abstract}
+
+\tableofcontents
+
+%=====================================================================
+\section{Overview and model summary}\label{sec:overview}
+%=====================================================================
+
+A superconducting qubit is read out by a drive tone at angular frequency $\omega_d$, applied through a
+readout resonator that is coupled to a transmission line. We describe the qubit by its Hamiltonian
+$H_q$, with eigenstates $\ket m$ and eigenenergies $E_m$ ($m=0,1,2,\dots$), obtained for example with
+\texttt{scqubits}~\cite{scqubits}. Throughout, the subscript $q$ refers to the qubit, we set $\hbar=1$ so
+that energies are measured in units of angular frequency, and $\ii$ denotes the imaginary unit.
+
+A drive photon can scatter inelastically off the qubit: part of its energy changes the qubit state, and
+the rest is emitted into the environment, which consists of the resonator and the line. We label such a
+process by
+\begin{equation}
+P=(i\to f;\,p,q):\qquad
+E_i+p\,\omega_d=E_f+\sum_{j=1}^{q}\omega_j ,\qquad \omega_j>0 .
+\label{eq:process}
+\end{equation}
+Here $\ket i$ and $\ket f\neq\ket i$ are the initial and final qubit states, the integer $p$ is the net
+number of drive photons absorbed ($p<0$ means that $|p|$ photons are emitted into the drive), and
+$q\ge1$ photons are emitted into the environment, at angular frequencies $\omega_1,\dots,\omega_q$.
+Equation~\eqref{eq:process} expresses energy conservation. Examples are Purcell decay $(0,1)$, Raman
+scattering $(1,1)$, the two-photon process $(2,1)$, and the process $(1,2)$, in which one drive photon is
+absorbed and two photons are emitted. The model and the central formulas are collected in the frame
+below; each quantity is defined where it first appears, and the sections given in parentheses derive it.
+
+\begin{modelbox}
+\begin{enumerate}[leftmargin=1.4em,itemsep=4pt]
+\item \textbf{Hamiltonian} (\cref{sec:canonical}). The qubit couples to a linear environment through its
+Cooper-pair number operator $N$:
+\begin{equation*}
+H=H_q+\sum_\alpha\omega_\alpha b_\alpha^\dagger b_\alpha+N\sum_\alpha\bigl(\lambda_\alpha b_\alpha^\dagger+\lambda_\alpha^*b_\alpha\bigr),
+\end{equation*}
+where $b_\alpha$ annihilates a photon in the normal mode $\alpha$ of the environment, $\omega_\alpha$ is
+the mode frequency, and $\lambda_\alpha$ is its coupling to $N$.
+
+\item \textbf{Environment} (\cref{sec:rho}). The environment enters only through its spectral density,
+\begin{equation*}
+\rho(\omega)\equiv\sum_\alpha|\lambda_\alpha|^2\,\delta(\omega-\omega_\alpha)=8\,\omega\,r(\omega),\qquad
+r(\omega)\equiv\frac{\Rez Z_J(\omega)}{\Rq},
+\end{equation*}
+where $\delta$ is the Dirac delta function, $Z_J(\omega)$ is the impedance of the circuit seen from the port
+of the qubit's nonlinear element with that element removed, and $\Rq=h/e^2$ is the resistance quantum
+($h$ is Planck's constant and $e$ the elementary charge).
+
+\item \textbf{Drive} (\cref{sec:drive}). The drive acts on the qubit as $2\Lambda N\cos\omega_dt$, where $t$ is time. Its
+strength $\Lambda>0$ follows from the measured AC Stark shift $\delta\omega_{ba}$ of a reference
+transition $\ket a\to\ket b$ (by default $\ket0\to\ket1$):
+\begin{equation*}
+\Lambda^2=\frac{\delta\omega_{ba}}{2\,\Delta K_{ba}(\omega_d)},\qquad \Delta K_{ba}\equiv K_b-K_a,\qquad
+K_m(\omega)\equiv\sum_{n\neq m}\frac{E_{mn}|N_{mn}|^2}{E_{mn}^2-\omega^2},
+\end{equation*}
+with $E_{mn}\equiv E_m-E_n$ and $N_{mn}\equiv\bra mN\ket n$. Equivalently, $\Lambda^2=g^2\bar n$, where $g$
+is the qubit--resonator coupling and $\bar n$ is the mean number of photons in the resonator.
+
+\item \textbf{Reduced amplitude} (\cref{sec:vertex}). A process of order $\nu\equiv|p|+q$ in the coupling has
+the amplitude
+\begin{equation*}
+\begin{gathered}
+F_P=\sum_{w\in\Wset_P}\bra{f}N\,G(z^w_{\nu-1})\,N\cdots N\,G(z^w_1)\,N\ket{i},\\
+G(z)\equiv(z-H_q)^{-1},\qquad z^w_k\equiv E_i+a^w_k\,\omega_d-\Omega^w_k .
+\end{gathered}
+\end{equation*}
+The set $\Wset_P$ contains the $\nu!/|p|!$ \emph{words} $w$: the time orderings of the $|p|$ drive events
+and the $q$ emissions. After the first $k$ events of a word $w$, a net number $a^w_k$ of drive photons has
+been absorbed (negative if emitted into the drive), and the total frequency $\Omega^w_k$ has been emitted
+into the environment.
+
+\item \textbf{Rate} (\cref{sec:general-rate}). At leading order,
+\begin{equation*}
+\Gamma_P=2\pi\,\Lambda^{2|p|}\,\frac{1}{q!}\int_0^\infty\prod_{j=1}^q \dd\omega_j\,\rho(\omega_j)\;
+\bigl|F_P(\omega_1,\dots,\omega_q)\bigr|^2\;
+\delta\Bigl(E_i+p\,\omega_d-E_f-\sum\nolimits_{j}\omega_j\Bigr).
+\end{equation*}
+
+\item \textbf{One emitted photon} (\cref{sec:measured}). For $q=1$, the emitted frequency is fixed, and
+\begin{equation*}
+\Gamma_P=16\pi\,\wout\, r(\wout)\,\Lambda^{2|p|}\,|F_P|^2,\qquad \wout\equiv E_i-E_f+p\,\omega_d>0 .
+\end{equation*}
+\end{enumerate}
+\end{modelbox}
+
+\noindent
+\Cref{sec:model} derives the Hamiltonian and the spectral density from the circuit and calibrates the
+drive. \Cref{sec:fgr} derives Fermi's golden rule to arbitrary order and the general rate.
+\Cref{app:circuit} gives the port impedance of the circuit, and \cref{app:conventions} collects
+conventions and units.
+
+%=====================================================================
+\section{Model}\label{sec:model}
+%=====================================================================
+
+\subsection{Qubit, coupling capacitor and resonator}\label{sec:circuit}
+
+\begin{figure}[t]
+\centering
+\begin{circuitikz}[scale=0.95, transform shape, line width=0.6pt]
+  \draw (0,0) -- (9.6,0);
+  \draw (4.8,0) node[ground]{};
+  \draw (0,3) to[barrier, l_=$U$] (0,0);
+  \draw (0,3) -- (1.7,3);
+  \draw (1.7,3) to[C, l=$C_q$] (1.7,0);
+  \draw (1.7,3) to[C, l=$C_c$, *-*] (4.1,3);
+  \draw (4.1,3) to[C, l=$C_r$] (4.1,0);
+  \draw (4.1,3) to[L, l=$L_r$, -*] (6.9,3);
+  \draw (6.9,3) to[L, l=$L_{\rm tr}$] (6.9,0);
+  \draw (6.9,3) -- (9.0,3) to[R, l_=$R$] (9.0,0);
+  \node[right, align=left, font=\small] at (9.3,1.5) {line\\(e.g.\ 50\,$\Omega$)};
+  \node[above] at (1.15,3.0) {$\Phi_q$};
+  \node[above right] at (4.1,3.05) {$\Phi_r$};
+  \draw[dashed, blue!70!black, thick] (-1.7,-0.35) rectangle (0.6,3.35);
+  \node[blue!70!black, align=center, font=\small] at (-0.55,-0.85) {removed $\Rightarrow$ port,\ $Z_J(\omega)$};
+\end{circuitikz}
+\caption{Lumped-element model. The qubit node, with node flux $\Phi_q$, contains the nonlinear
+inductive element(s), whose potential energy is $U$ (a Josephson junction; for a fluxonium, a junction in
+parallel with a superinductance), and the shunt capacitance $C_q$. It is coupled through the capacitance
+$C_c$ to the readout resonator, with capacitance $C_r$, inductance $L_r$ and node flux $\Phi_r$. The
+resonator is tapped by the inductance $L_{\rm tr}$ to a transmission line, represented by its characteristic
+impedance $R$. Removing the elements contained in $U$ (dashed box) leaves a port, at which the circuit
+has the impedance $Z_J(\omega)$.}
+\label{fig:circuit}
+\end{figure}
+
+We derive the Hamiltonian of the circuit in \cref{fig:circuit} by the standard procedure of circuit
+quantization~\cite{Blais}. We first keep the qubit, the coupling capacitor and the resonator, and add the
+transmission line in \cref{sec:canonical}. The qubit node has node flux $\Phi_q$, shunt capacitance $C_q$ and
+the nonlinear elements with potential energy $U(\Phi_q)$; it is coupled through the capacitance $C_c$ to a
+resonator with capacitance $C_r$, inductance $L_r$ and node flux $\Phi_r$. The Lagrangian $\mathcal L$ is
+\begin{equation}
+\mathcal L=\frac{C_q}{2}\dot\Phi_q^2+\frac{C_c}{2}\bigl(\dot\Phi_q-\dot\Phi_r\bigr)^2+\frac{C_r}{2}\dot\Phi_r^2
+-U(\Phi_q)-\frac{\Phi_r^2}{2L_r}
+=\frac12\dot{\bm\Phi}^{\top}\mathsf C\,\dot{\bm\Phi}-U(\Phi_q)-\frac{\Phi_r^2}{2L_r},
+\label{eq:lagrangian}
+\end{equation}
+where the dot denotes the time derivative, $\bm\Phi=(\Phi_q,\Phi_r)^{\top}$ with $^\top$ the transpose, and the capacitance matrix $\mathsf C$ and its inverse are
+\begin{equation}
+\mathsf C=\begin{pmatrix} C_q+C_c & -C_c\\ -C_c & C_r+C_c\end{pmatrix},\qquad
+\mathsf C^{-1}=\frac{1}{C_\Sigma^2}\begin{pmatrix} C_r+C_c & C_c\\ C_c & C_q+C_c\end{pmatrix},\qquad
+C_\Sigma^2\equiv C_qC_r+C_qC_c+C_rC_c .
+\label{eq:capmatrix}
+\end{equation}
+The canonical charges $\bm Q=(Q_q,Q_r)^{\top}=\mathsf C\dot{\bm\Phi}$ give the Hamiltonian
+\begin{equation}
+H=\frac{C_r+C_c}{2C_\Sigma^2}Q_q^2+U(\Phi_q)
+\;+\;\frac{C_q+C_c}{2C_\Sigma^2}Q_r^2+\frac{\Phi_r^2}{2L_r}
+\;+\;\frac{C_c}{C_\Sigma^2}Q_qQ_r .
+\label{eq:H-classical}
+\end{equation}
+We quantize with $[\Phi_q,Q_q]=[\Phi_r,Q_r]=\ii$, all other commutators vanishing, and introduce the qubit's
+phase $\varphi=2\pi\Phi_q/\Phi_0$ and Cooper-pair number $N=Q_q/2e$, where $\Phi_0=h/2e$ is the flux quantum;
+then $[\varphi,N]=\ii$. The three groups of terms in \eqref{eq:H-classical} are the qubit, the resonator and
+their coupling:
+\begin{align}
+H_q&=4E_CN^2+U(\varphi),&
+E_C&=\frac{e^2(C_r+C_c)}{2C_\Sigma^2}\equiv\frac{e^2}{2C_J},\quad C_J=C_q+\frac{C_cC_r}{C_c+C_r},
+\label{eq:Hq}\\
+H_r&=\omega_r\, c^\dagger c,&
+\omega_r&=\frac{1}{\sqrt{L_r\tilde C_r}},\quad \tilde C_r=\frac{C_\Sigma^2}{C_q+C_c}=C_r+\frac{C_cC_q}{C_c+C_q},
+\label{eq:Hr}\\
+H_c&=g\,N\,(c+c^\dagger),&
+g&=2e\,\frac{C_c}{C_\Sigma^2}\,Q_{\rm zpf},\quad Q_{\rm zpf}=\sqrt{\omega_r\tilde C_r/2}.
+\label{eq:Hc}
+\end{align}
+Here $U(\varphi)$ is the potential written as a function of the phase, $E_C$ is the charging energy, $C_J$ is
+the total capacitance of the qubit node, $c$ annihilates a resonator photon, $\omega_r$ is the resonator
+frequency, $\tilde C_r$ is the resonator's total capacitance, $Q_{\rm zpf}$ is the zero-point fluctuation of its
+charge, $Q_r=Q_{\rm zpf}(c+c^\dagger)$, and $g$ is the qubit--resonator coupling. In total,
+\begin{equation}
+H=H_q+\omega_r\, c^\dagger c+g\,N(c+c^\dagger).
+\label{eq:H-qrc}
+\end{equation}
+No approximation in the coupling capacitance has been made: $C_J$ is the capacitance of the qubit node
+with $C_c$ and $C_r$ in series added to $C_q$, and $\tilde C_r$ that of the resonator node with $C_c$ and
+$C_q$ in series added to $C_r$. For $C_c\ll C_q,C_r$, the coupling is $g\simeq 2\sqrt{\omega_rE_C}\,C_c/\sqrt{C_qC_r}$.
+The potential $U$ is never expanded: $H_q$ is treated exactly and, in practice, diagonalized numerically,
+$H_q\ket m=E_m\ket m$.
+
+\subsection{Transmission line and the canonical form}\label{sec:canonical}
+
+The resonator is coupled to the transmission line through the inductive tap $L_{\rm tr}$. A semi-infinite line
+is a linear system that can be represented by a continuum of harmonic oscillators
+\cite{CaldeiraLeggett,YurkeDenker}. Together with the resonator, it forms a linear environment whose
+Hamiltonian, at fixed qubit charge $Q_q$, is quadratic. It can therefore be brought to normal-mode form,
+$\sum_\alpha\omega_\alpha b_\alpha^\dagger b_\alpha$, where $b_\alpha$ annihilates a photon in the normal
+mode $\alpha$ and $\omega_\alpha$ is its frequency. The resonator charge becomes
+$Q_r=\sum_\alpha(u_\alpha b_\alpha+u_\alpha^*b_\alpha^\dagger)$, with complex amplitudes $u_\alpha$; the
+continuum of modes $\alpha$ now contains the resonator, broadened by the line. Substituting into the
+coupling term of \eqref{eq:H-classical} gives
+\begin{equation}
+\boxed{\;H=H_q+\sum_\alpha\omega_\alpha\,b_\alpha^\dagger b_\alpha+N\sum_\alpha\bigl(\lambda_\alpha b_\alpha^\dagger+\lambda_\alpha^*b_\alpha\bigr),
+\qquad \lambda_\alpha=2e\,\frac{C_c}{C_\Sigma^2}\,u_\alpha^*.\;}
+\label{eq:canonical}
+\end{equation}
+The coupling constants $\lambda_\alpha$ have units of energy. Equation~\eqref{eq:canonical} holds for any
+linear network that couples capacitively to the qubit node: in general, $E_C=e^2(\mathsf C^{-1})_{11}/2$, where
+the index $1$ labels the qubit node, and $N$ couples to the charges of the other nodes, weighted by the
+corresponding elements of the first row of $\mathsf C^{-1}$. Neither the normal modes nor the individual
+couplings $\lambda_\alpha$ are needed: the environment enters every rate only through its spectral density
+\begin{equation}
+\rho(\omega)\equiv\sum_\alpha|\lambda_\alpha|^2\,\delta(\omega-\omega_\alpha),
+\label{eq:rho-def}
+\end{equation}
+which we now relate to circuit quantities.
+
+\subsection{Spectral density and the impedance at the junction port}\label{sec:rho}
+
+Let $Z_J(\omega)$ be the impedance between the qubit node and ground of the linear network obtained by
+removing all elements contained in $U$: the junction and, for a fluxonium, also the superinductance. This is
+the impedance seen by a port placed at the location of the junction, with $C_q$ and the rest of the circuit
+present. We show that
+\begin{equation}
+\boxed{\;\rho(\omega)=8\,\omega\,r(\omega),\qquad r(\omega)\equiv\frac{\Rez Z_J(\omega)}{\Rq},\qquad \Rq=\frac{h}{e^2}\;}
+\label{eq:rho-Z}
+\end{equation}
+(with $\hbar$ restored, $\rho=8\hbar^2\omega\,r$). The idea is to compute the power absorbed by the
+environment from a prescribed qubit charge, once quantum mechanically and once classically.
+
+Replace the operator $N$ in \eqref{eq:canonical} by a prescribed function $N(t)=N_0\cos\omega t$, with
+amplitude $N_0$ and frequency $\omega$. The environment is then a set of harmonic oscillators driven by
+$N(t)X$, where $X\equiv\sum_\alpha(\lambda_\alpha b_\alpha^\dagger+\lambda_\alpha^*b_\alpha)$. Starting from
+the vacuum, the golden rule gives the rate $2\pi|N_0\lambda_\alpha/2|^2\delta(\omega-\omega_\alpha)$ of
+emission into mode $\alpha$, so the power absorbed by the environment is
+\begin{equation}
+\mathcal P=\sum_\alpha\omega_\alpha\cdot2\pi\Bigl|\frac{N_0\lambda_\alpha}{2}\Bigr|^2\delta(\omega-\omega_\alpha)
+=\frac{\pi}{2}\,N_0^2\,\omega\,\rho(\omega).
+\label{eq:P-quantum}
+\end{equation}
+Classically, the Hamilton equation for the qubit node, $\dot Q_q=-\partial H/\partial\Phi_q=-U'(\Phi_q)$, where $U'\equiv\dd U/\dd\Phi_q$, shows
+that the charge $Q_q=2eN$ changes only through the current that flows in the elements of $U$.
+Prescribing $Q_q(t)$ is therefore the same as replacing these elements by an ideal current source
+$I(t)=-\dot Q_q=2eN_0\omega\sin\omega t$ connected across the port. The time-averaged power that it
+delivers to the network, all of which is dissipated in $R$, is
+\begin{equation}
+\mathcal P=\tfrac12\,(2eN_0\omega)^2\,\Rez Z_J(\omega)=2e^2N_0^2\omega^2\,\Rez Z_J(\omega).
+\label{eq:P-classical}
+\end{equation}
+For a harmonic environment driven linearly, the two powers coincide at order $N_0^2$. Equating
+\eqref{eq:P-quantum} and \eqref{eq:P-classical}, and using $e^2=2\pi/\Rq$ (since $h=2\pi$ for $\hbar=1$), gives
+\eqref{eq:rho-Z}.
+
+\paragraph{No qubit resonance in $Z_J$.} Because the nonlinear element has been removed, $Z_J$ does not
+contain the qubit's own resonance; the qubit enters the rates only through $H_q$. Ref.~\cite{Connolly}
+instead expresses the rates through the impedance $Z_\iso$ between the transmon island and ground, which
+includes the linearized junction: $Z_\iso=(Z_J^{-1}+1/\ii\omega L_J)^{-1}$, where $L_J$ is the Josephson
+inductance. To leading order in the coupling to the environment,
+\begin{equation}
+\Rez Z_J(\omega)=\frac{(\omega^2-\omega_q^2)^2}{\omega^4}\,\Rez Z_\iso(\omega),\qquad \omega_q\equiv\frac{1}{\sqrt{L_JC_J}},
+\label{eq:ZJ-Zisl}
+\end{equation}
+where $\omega_q$ is the frequency of the linearized qubit.
+
+\paragraph{Admittance form.} The admittance $Y_J\equiv1/Z_J=\ii\omega C_q+Y_{\rm env}$ separates the
+shunt capacitance from $Y_{\rm env}$, the admittance of the network seen from the qubit node with $C_q$ also
+removed. Then $\Rez Z_J=\Rez Y_J/|Y_J|^2$, and $\Rez Y_J=\Rez Y_{\rm env}$ because $C_q$ is lossless. To
+leading order in the coupling, $|Y_J|\simeq\omega C_J$, and
+\begin{equation}
+\rho(\omega)\simeq\frac{8\,\Rez Y_{\rm env}(\omega)}{\omega C_J^2\,\Rq}.
+\label{eq:rho-Y}
+\end{equation}
+The exact form \eqref{eq:rho-Z} also places the resonances correctly: $\rho$ peaks at the zeros of $Y_J$,
+the mode frequencies with the junction port open, such as $\omega_r$ of \eqref{eq:Hr}, whereas
+$\Rez Y_{\rm env}$ peaks at the poles of $Y_J$, where the port is effectively shorted. For the circuit of
+\cref{fig:circuit}, the two frequencies differ by a relative amount $\eta^2/2$, with
+$\eta^2\equiv C_c^2/[(C_q+C_c)(C_r+C_c)]$ (\cref{app:circuit}).
+
+\paragraph{Isolated modes.} Near a simple zero $\omega_s$ of $\Imz Y_J$, which belongs to an isolated mode
+$s$ (the readout resonator, a Purcell filter, a spurious mode), write
+$Y_J\simeq\Rez Y_J(\omega_s)+2\ii C_s(\omega-\omega_s)$, with the effective mode capacitance
+$C_s\equiv\tfrac12\Imz\partial_\omega Y_J|_{\omega_s}$. Then \eqref{eq:rho-Z} becomes a Lorentzian,
+\begin{equation}
+\rho(\omega)\simeq\frac{g_s^2}{\pi}\,\frac{\kappa_s/2}{(\omega-\omega_s)^2+\kappa_s^2/4},\qquad
+g_s^2=\frac{2e^2\omega_s}{C_s},\qquad \kappa_s=\frac{\Rez Y_J(\omega_s)}{C_s},
+\label{eq:rho-lorentz}
+\end{equation}
+where $\kappa_s$ is the energy decay rate of the mode (the full width at half maximum) and $g_s$ is its
+coupling to $N$: $g_s=2e\,v_s$, with $v_s^2=\omega_s/2C_s$ the zero-point voltage of the mode at the
+port~\cite{Nigg}. For several modes, the Lorentzians add. For the readout resonator of \cref{fig:circuit},
+$g_s$ and $\kappa_s$ agree with $g$ of \eqref{eq:Hc} and with the resonator's energy decay rate $\kappa$
+only up to relative corrections of order $(\kappa/2\Dpole)^2$, where $\Dpole$ is the separation between the
+zero and the nearest pole of $Y_J$ (\cref{app:circuit}). For a weakly coupled resonator, $\Dpole$ can be as small
+as $\kappa$; the exact form \eqref{eq:rho-Z} should then be used.
+
+\paragraph{Electromagnetic simulations.} $Z_J(\omega)$ is the impedance of a lumped port placed across the
+junction in an electromagnetic simulation, with the junction and any other element of $U$ removed. Its real
+part is sufficient, and spurious modes appear as additional peaks of $\Rez Z_J$.
+
+\subsection{The drive and its calibration}\label{sec:drive}
+
+An off-resonant tone at $\omega_d$, incident through the line, corresponds to a macroscopic occupation of
+the environment modes at $\omega_d$. We describe it by $n_d\gg1$ photons in one mode $\alpha=d$ of
+\eqref{eq:canonical}, with frequency $\omega_d$ and coupling $\lambda_d$, all other modes being in the vacuum.
+Only the combination
+\begin{equation}
+\Lambda^2\equiv n_d|\lambda_d|^2
+\label{eq:Lambda}
+\end{equation}
+enters the results. The limit $n_d\to\infty$, $\lambda_d\to0$ at fixed $\Lambda$ describes a classical drive:
+replacing $b_d\to\sqrt{n_d}\,e^{-\ii\omega_dt}$ turns the coupling into $2\Lambda N\cos(\omega_dt+\theta)$,
+where $\theta$ is the phase of $\lambda_d$.
+
+\paragraph{Calibration through the AC Stark shift.}
+At second order in the coupling, the energy of the state $\ket m\otimes\ket{n_d}$, with $n_d$ drive photons,
+is shifted by
+\begin{equation}
+\delta E_m=\sum_{n\neq m}|N_{nm}|^2|\lambda_d|^2\left[\frac{n_d+1}{E_{mn}-\omega_d}+\frac{n_d}{E_{mn}+\omega_d}\right]
+=2\Lambda^2K_m(\omega_d)+(\text{terms independent of }n_d),
+\label{eq:stark}
+\end{equation}
+where $E_{mn}\equiv E_m-E_n$, $N_{mn}\equiv\bra mN\ket n$, and
+\begin{equation}
+K_m(\omega)\equiv\sum_{n\neq m}\frac{E_{mn}|N_{mn}|^2}{E_{mn}^2-\omega^2}.
+\label{eq:K}
+\end{equation}
+The terms independent of $n_d$ are this mode's contribution to the Lamb shift and are absorbed into $E_m$.
+The drive-dependent part, $2\Lambda^2K_m(\omega_d)$, is the AC Stark shift of level $m$. The AC Stark shift
+$\delta\omega_{ba}$ of a reference transition $\ket a\to\ket b$ (by default $\ket0\to\ket1$) therefore calibrates the drive:
+\begin{equation}
+\delta\omega_{ba}=2\Lambda^2\,\Delta K_{ba}(\omega_d),\qquad \Delta K_{ba}\equiv K_b-K_a
+\qquad\Longrightarrow\qquad
+\boxed{\;\Lambda^2=\frac{\delta\omega_{ba}}{2\,\Delta K_{ba}(\omega_d)}.\;}
+\label{eq:calib-stark}
+\end{equation}
+A positive $\Lambda^2$ requires $\delta\omega_{ba}$ and $\Delta K_{ba}(\omega_d)$ to have the same sign; at drive
+frequencies where they do not, no drive produces the measured AC Stark shift. For a harmonic oscillator,
+$\Delta K_{ba}=0$: the AC Stark shift of a transition is a consequence of the anharmonicity.
+
+\paragraph{Perturbation parameter.} The perturbative treatment of the drive is an expansion in the ratios
+$\Lambda|N_{mn}|/|E_{mn}\pm\omega_d|$. We define the perturbation parameter
+\begin{equation}
+x\equiv\max_{m<M,\ n\neq m}\frac{\Lambda\,|N_{mn}|}{\min\bigl(|E_{mn}-\omega_d|,\,|E_{mn}+\omega_d|\bigr)},
+\label{eq:x}
+\end{equation}
+where $M$ is the number of lowest levels $m$ that matter (those up to the highest of $i$, $a$ and $b$).
+The calibration \eqref{eq:calib-stark} and the rates below hold at leading order in $x$, with relative
+corrections of order $x^2$. The package warns when $x>0.3$ and, in frequency sweeps at a fixed AC Stark
+shift, computes rates only where $x\le0.3$.
+
+\paragraph{Calibration through the resonator photon number.}
+If the drive reaches the qubit through the readout resonator, the qubit sees the resonator field of
+\eqref{eq:H-qrc}. For a coherent state with mean photon number $\bar n$,
+$g\langle c+c^\dagger\rangle=2g\sqrt{\bar n}\cos\omega_dt$, so that
+\begin{equation}
+\Lambda^2=g^2\bar n,\qquad \delta\omega_{ba}=\chi_{ba}(\omega_d)\,\bar n,\qquad \chi_{ba}(\omega)\equiv2g^2\Delta K_{ba}(\omega).
+\label{eq:calib-nbar}
+\end{equation}
+By the same second-order calculation, $2g^2K_m(\omega_r)$ is the shift of the resonator frequency when the
+qubit is in $\ket m$, so $\chi_{10}(\omega_r)$ is the dispersive shift. If the resonator frequency, its decay
+rate and the dispersive shift are measured, $g^2=\chi_{10}(\omega_r)/2\Delta K_{10}(\omega_r)$ follows without
+knowledge of the capacitances.
+
+%=====================================================================
+\section{Fermi's golden rule to arbitrary order}\label{sec:fgr}
+%=====================================================================
+
+\subsection{Initial and final states}
+
+Let $H_0\equiv H_q+\sum_\alpha\omega_\alpha b_\alpha^\dagger b_\alpha$ and $V\equiv NX$, with $X$ defined in
+\cref{sec:rho}, so that $H=H_0+V$. The initial and final states of the process~\eqref{eq:process} are the
+eigenstates of $H_0$
+\begin{align}
+\ket{\Psi_i}&=\ket i\otimes\ket{n_d}_d\otimes\ket{\vac}, & \varepsilon_i&=E_i+n_d\omega_d,\\
+\ket{\Psi_f}&=\ket f\otimes\ket{n_d-p}_d\otimes b^\dagger_{\alpha_1}\cdots b^\dagger_{\alpha_q}\ket{\vac},&
+\varepsilon_f&=E_f+(n_d-p)\omega_d+\textstyle\sum_j\omega_{\alpha_j},
+\end{align}
+where $\ket{n_d}_d$ is the Fock state of the drive mode, $\ket{\vac}$ is the vacuum of all other modes,
+$\alpha_j\neq d$ are the modes of the emitted photons, and $\varepsilon_i$, $\varepsilon_f$ are the energies.
+The condition $\varepsilon_f=\varepsilon_i$ is \eqref{eq:process} with $\omega_j=\omega_{\alpha_j}$. Final states
+with different $(p,q)$, or with different sets of emitted photons, are orthogonal, so the rates of different
+processes add: $\Gamma_{i\to f}=\sum_P\Gamma_P$. A continuum of final states requires $q\ge1$. The case
+$q=0$ is a coherent multiphoton resonance, $E_f-E_i=p\,\omega_d$; it has no golden-rule rate and signals
+the breakdown of the perturbative treatment (\cref{sec:validity}).
+
+\subsection{Golden rule to all orders}\label{sec:derivation}
+
+We switch the coupling on adiabatically, $V\to Ve^{t/\tau}$ with a switching time $\tau\to\infty$, starting at
+$t=-\infty$ from $\ket{\Psi_i}$. We expand the state as $\sum_\mu\psi_\mu(t)e^{-\ii\varepsilon_\mu t}\ket\mu$ in
+the eigenstates $\ket\mu$ of $H_0$, with energies $\varepsilon_\mu$. The amplitudes obey
+$\ii\dot\psi_\mu=\sum_{\mu'}V_{\mu\mu'}e^{\ii(\varepsilon_\mu-\varepsilon_{\mu'})t+t/\tau}\psi_{\mu'}$, with
+$V_{\mu\mu'}\equiv\bra\mu V\ket{\mu'}$, and start from $\psi_\mu(-\infty)=1$ for $\ket\mu=\ket{\Psi_i}$ and
+$0$ otherwise. Iterating gives $\psi_f=\sum_{\nu'\ge1}\psi_f^{(\nu')}$, where the term with $\nu'$ factors of
+$V$ is
+\begin{equation}
+\psi_f^{(\nu')}(t)=(-\ii)^{\nu'}\!\int_{-\infty}^{t}\!\!\dd t_{\nu'}\cdots\!\int_{-\infty}^{t_2}\!\!\dd t_1
+\sum_{\mu_1\dots\mu_{\nu'-1}}\prod_{k=1}^{\nu'}V_{\mu_k\mu_{k-1}}\,e^{\ii(\varepsilon_{\mu_k}-\varepsilon_{\mu_{k-1}})t_k+t_k/\tau},
+\label{eq:iterate}
+\end{equation}
+with $\ket{\mu_0}\equiv\ket{\Psi_i}$ and $\ket{\mu_{\nu'}}\equiv\ket{\Psi_f}$; the states $\ket{\mu_k}$ in between are
+intermediate states. The innermost integral is
+$\int_{-\infty}^{t_2}\dd t_1\,e^{[\ii(\varepsilon_{\mu_1}-\varepsilon_i)+1/\tau]t_1}
+=\ii\,e^{[\ii(\varepsilon_{\mu_1}-\varepsilon_i)+1/\tau]t_2}/(\varepsilon_i-\varepsilon_{\mu_1}+\ii/\tau)$.
+Together with one factor $-\ii$, it gives $1/(\varepsilon_i-\varepsilon_{\mu_1}+\ii/\tau)$. Proceeding outward, the
+$k$-th integration produces $1/(\varepsilon_i-\varepsilon_{\mu_k}+\ii k/\tau)$, and the last one gives
+\begin{gather}
+\psi_f^{(\nu')}(t)=T^{(\nu')}_{fi}\,\frac{e^{\ii(\varepsilon_f-\varepsilon_i)t+\nu't/\tau}}{\varepsilon_i-\varepsilon_f+\ii\nu'/\tau},\nonumber\\
+T^{(\nu')}_{fi}=\sum_{\mu_1\dots\mu_{\nu'-1}}
+V_{f\mu_{\nu'-1}}\frac{1}{\varepsilon_i-\varepsilon_{\mu_{\nu'-1}}+\ii0}\,V_{\mu_{\nu'-1}\mu_{\nu'-2}}\cdots
+\frac{1}{\varepsilon_i-\varepsilon_{\mu_1}+\ii0}\,V_{\mu_1i},
+\label{eq:Tn}
+\end{gather}
+where $+\ii0$ denotes the limit $\tau\to\infty$ of $+\ii k/\tau$. In operator form,
+$T^{(\nu')}_{fi}=\bra{\Psi_f}V[(\varepsilon_i-H_0+\ii0)^{-1}V]^{\nu'-1}\ket{\Psi_i}$: this is the $\nu'$-th term of the
+Born series of the transition matrix~\cite{CohenTannoudji}. If $\nu$ is the lowest order at which
+$T^{(\nu)}_{fi}\neq0$, then $|\psi_f|^2=|T^{(\nu)}_{fi}|^2e^{2\nu t/\tau}/[(\varepsilon_f-\varepsilon_i)^2+\nu^2/\tau^2]$, and the
+transition rate is
+\begin{equation}
+\Gamma_{i\to f}=\frac{\dd|\psi_f|^2}{\dd t}
+=|T^{(\nu)}_{fi}|^2\,\frac{2(\nu/\tau)\,e^{2\nu t/\tau}}{(\varepsilon_f-\varepsilon_i)^2+\nu^2/\tau^2}
+\;\xrightarrow{\ \tau\to\infty\ }\;2\pi\,|T^{(\nu)}_{fi}|^2\,\delta(\varepsilon_f-\varepsilon_i).
+\label{eq:FGR}
+\end{equation}
+
+\subsection{Leading order}\label{sec:leading}
+
+Each factor $V$ changes the occupation of exactly one mode by one. Since $\ket{\Psi_f}$ differs from
+$\ket{\Psi_i}$ by $|p|$ drive photons and $q$ emitted photons, $T^{(\nu')}_{fi}=0$ for $\nu'<\nu\equiv|p|+q$ and
+for odd $\nu'-\nu$. The first correction, $T^{(\nu+2)}_{fi}$, contains one additional virtual
+absorption--emission pair. If the pair involves the drive, the relative correction is of order
+$\Lambda^2|N_{mn}|^2/D^2$, with $D$ a typical energy denominator of \eqref{eq:Tn}; for single-photon
+denominators this is $x^2$ of \eqref{eq:x}. These terms are the AC Stark shifts of the levels and the onset of
+higher-order processes. If the pair involves another mode, the relative correction is of order $\rho/D$;
+these terms are the Lamb shifts and the decay widths of the intermediate states. Away from resonances
+(\cref{sec:validity}) both are small, and $T_{fi}\simeq T^{(\nu)}_{fi}$.
+
+\subsection{The reduced amplitude}\label{sec:vertex}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  photon/.style={decorate,decoration={snake,amplitude=1.6pt,segment length=6pt},thick},
+  vtx/.style={circle,fill,inner sep=1.5pt}]
+  \draw[very thick] (0,0) -- (9.4,0);
+  \node[vtx] (v1) at (2.25,0) {};
+  \node[vtx] (v2) at (4.5,0) {};
+  \node[vtx] (v3) at (7.0,0) {};
+  \node[above] at (0.9,0.02) {$\ket{i}$};
+  \node[above] at (3.375,0.02) {$\ket{m_1}$};
+  \node[above] at (5.75,0.02) {$\ket{m_2}$};
+  \node[above] at (8.4,0.02) {$\ket{f}$};
+  \draw[photon,red!70!black] (1.45,1.45) -- (v1);
+  \node[red!70!black] at (1.2,1.7) {$\omega_d$};
+  \draw[photon,red!70!black] (6.3,1.45) -- (v3);
+  \node[red!70!black] at (6.1,1.75) {$\omega_d$};
+  \draw[photon,blue!70!black] (v2) -- (5.05,1.45);
+  \node[blue!70!black] at (5.25,1.75) {$\omega_1$};
+  \node at (3.375,-0.45) {$D_1$};
+  \node at (5.75,-0.45) {$D_2$};
+  \draw[-{Stealth[length=2.2mm]}] (0,-0.95) -- (9.4,-0.95) node[right] {\small time};
+\end{tikzpicture}
+\caption{The word $w=(d,1,d)$ of the two-photon process $(p,q)=(2,1)$. A drive photon (frequency
+$\omega_d$) is absorbed at the first and third events, and photon $1$ (frequency $\omega_1$) is emitted at the
+second. Between the events, the qubit is in the intermediate states $\ket{m_1}$ and $\ket{m_2}$, and the
+energy denominators are $D_1=E_i-E_{m_1}+\omega_d$ and $D_2=E_i-E_{m_2}+\omega_d-\omega_1=E_f-E_{m_2}-\omega_d$.
+The amplitude is a sum over all $\nu!/|p|!=3$ words and over all intermediate states $m_1,m_2$.}
+\label{fig:word}
+\end{figure}
+
+We insert resolutions of the identity in the product basis of qubit states and photon states into
+\eqref{eq:Tn}. Since $V=NX$, every event changes the qubit state, with the matrix element $N_{m'm}$ between
+the qubit states before ($m$) and after ($m'$) the event, and changes the photon content by one quantum. At
+leading order, the photon content after each event is fixed by specifying which event occurs. There are two
+kinds of event:
+\begin{itemize}[itemsep=1pt]
+\item a \emph{drive event} $d$: absorption of a drive photon if $p>0$, or emission into the drive if $p<0$. Its
+photon matrix element is $\lambda_d^*\sqrt{n_d}$ or $\lambda_d\sqrt{n_d}$, respectively, up to corrections of
+relative order $\nu/n_d$;
+\item an \emph{emission event} $j\in\{1,\dots,q\}$: creation of a photon in mode $\alpha_j$, with the matrix
+element $\lambda_{\alpha_j}$.
+\end{itemize}
+A time ordering of the events is a \emph{word} $w=(w_1,\dots,w_\nu)$ over the alphabet $\{d,1,\dots,q\}$,
+containing $d$ exactly $|p|$ times and each $j$ exactly once. We denote the set of such words by $\Wset_P$; it
+has $|\Wset_P|=\nu!/|p|!$ elements. After the first $k$ events of a word $w$, the qubit is in an intermediate
+level $m_k$, and
+\begin{equation}
+a^w_k\equiv\operatorname{sgn}(p)\cdot\#\{l\le k:w_l=d\},
+\qquad
+\Omega^w_k\equiv\sum_{l\le k,\ w_l\neq d}\omega_{w_l}
+\end{equation}
+are the net number of drive photons absorbed and the total frequency emitted so far; $\#$ counts the
+events $w_l$, $l\le k$, that are drive events, and $\operatorname{sgn}(p)$ is the sign of $p$. The intermediate
+state has the energy $E_{m_k}+(n_d-a^w_k)\omega_d+\Omega^w_k$, so the energy denominator after the $k$-th event is
+\begin{equation}
+D^w_k(m)\equiv E_i-E_m+a^w_k\,\omega_d-\Omega^w_k ,\qquad m=m_k .
+\label{eq:Dk}
+\end{equation}
+The photon matrix elements give the same product for every word, so that
+\begin{equation}
+T^{(\nu)}_{fi}=\bigl(\lambda_d^{(*)}\sqrt{n_d}\bigr)^{|p|}\,\prod_{j=1}^q\lambda_{\alpha_j}\;F_P(\omega_{\alpha_1},\dots,\omega_{\alpha_q}),
+\label{eq:T-factor}
+\end{equation}
+where $\lambda_d^{(*)}$ stands for $\lambda_d^*$ if $p>0$ and for $\lambda_d$ if $p<0$, and the reduced amplitude
+\begin{equation}
+\boxed{\;F_P(\omega_1,\dots,\omega_q)=\sum_{w\in\Wset_P}\ \sum_{m_1,\dots,m_{\nu-1}}
+N_{fm_{\nu-1}}\cdots N_{m_2m_1}N_{m_1i}\ \prod_{k=1}^{\nu-1}\frac{1}{D^w_k(m_k)}\;}
+\label{eq:F}
+\end{equation}
+depends only on the qubit. Equivalently, with the resolvent $G(z)\equiv(z-H_q)^{-1}$ of the qubit,
+\begin{equation}
+F_P=\sum_{w\in\Wset_P}\bra fN\,G(z^w_{\nu-1})\,N\cdots N\,G(z^w_1)\,N\ket i,\qquad
+z^w_k\equiv E_i+a^w_k\omega_d-\Omega^w_k .
+\label{eq:F-resolvent}
+\end{equation}
+The amplitude $F_P$ has dimension $[\text{energy}]^{-(\nu-1)}$ and is symmetric under permutations of the
+emitted frequencies $\omega_j$. The sums over intermediate states run over the complete spectrum of $H_q$; in
+practice, over a truncated set, whose convergence must be checked (\cref{sec:validity}).
+\Cref{fig:word} shows one word of the process $(2,1)$.
+
+\subsection{Sum over final states: the general rate}\label{sec:general-rate}
+
+The emitted photons are identical bosons. The distinct final states are labelled by unordered sets
+$\{\alpha_1,\dots,\alpha_q\}$ (coincident modes form a set of measure zero in the continuum), so the sum over
+distinct final states is $\frac{1}{q!}\sum_{\alpha_1,\dots,\alpha_q}$. Combining \eqref{eq:FGR},
+\eqref{eq:T-factor}, \eqref{eq:rho-def} and \eqref{eq:Lambda}, we obtain
+\begin{equation}
+\boxed{\;\Gamma_P=2\pi\,\Lambda^{2|p|}\,\frac{1}{q!}\int_0^\infty\prod_{j=1}^q\dd\omega_j\,\rho(\omega_j)\;
+\bigl|F_P(\omega_1,\dots,\omega_q)\bigr|^2\;
+\delta\Bigl(E_i+p\,\omega_d-E_f-\sum_{j=1}^q\omega_j\Bigr).\;}
+\label{eq:rate-general}
+\end{equation}
+This is the general leading-order rate for an arbitrary qubit and arbitrary $(p,q)$. All dependence on the
+environment is in $\rho$, all dependence on the drive is in $\Lambda^2$, and all dependence on the qubit is
+in $F_P$.
+
+\subsection{Rates in terms of measured quantities}\label{sec:measured}
+
+\paragraph{One emitted photon ($q=1$).} The delta function fixes the emitted frequency
+$\wout\equiv E_i-E_f+p\,\omega_d$, and with \eqref{eq:rho-Z}
+\begin{equation}
+\boxed{\;\Gamma_P=2\pi\Lambda^{2|p|}\rho(\wout)|F_P|^2=16\pi\,\wout\,r(\wout)\,\Lambda^{2|p|}\,|F_P|^2,
+\qquad \wout>0.\;}
+\label{eq:rate-q1}
+\end{equation}
+The combination $\Lambda^{2|p|}|F_P|^2$ is dimensionless, because $\nu-1=|p|$. With the calibration
+\eqref{eq:calib-stark}, the Raman and two-photon rates read
+\begin{equation}
+\Gamma_{(1,1)}=8\pi\,\wout\,r(\wout)\,\frac{\delta\omega_{ba}}{\Delta K_{ba}(\omega_d)}\,|F_{(1,1)}|^2,\qquad
+\Gamma_{(2,1)}=4\pi\,\wout\,r(\wout)\left(\frac{\delta\omega_{ba}}{\Delta K_{ba}(\omega_d)}\right)^{\!2}|F_{(2,1)}|^2 ,
+\label{eq:rate-11-21}
+\end{equation}
+where $F_{(1,1)}$ and $F_{(2,1)}$ are the reduced amplitudes of these processes. In general,
+$\Gamma_P\propto\delta\omega_{ba}^{|p|}$: the power law in the AC Stark shift identifies $|p|$. If $\rho$ near
+$\wout$ is dominated by an isolated mode, \eqref{eq:rho-lorentz} gives
+\begin{equation}
+\Gamma_P=\Lambda^{2|p|}|F_P|^2\,\frac{g_s^2\,\kappa_s}{(\wout-\omega_s)^2+\kappa_s^2/4},
+\label{eq:rate-lorentz}
+\end{equation}
+with $\Lambda^2=g^2\bar n$ from \eqref{eq:calib-nbar} if the drive is calibrated by the photon number.
+
+\paragraph{Several emitted photons ($q\ge2$).} The rate \eqref{eq:rate-general} is a $(q-1)$-dimensional
+integral over the emitted frequencies. Its integrand can be singular inside the integration domain, where an
+intermediate state becomes real; the treatment of these singularities is beyond the scope of this note, and
+the package implements the case $q=1$.
+
+\subsection{Validity}\label{sec:validity}
+
+\begin{enumerate}[label=(\alph*),itemsep=2pt]
+\item \emph{Off resonance.} Every energy denominator \eqref{eq:Dk} must be large compared with the
+corresponding drive matrix elements $\Lambda|N_{mn}|$ and with the decay rates of the intermediate states
+and of the environment modes. Near a multiphoton resonance, where a denominator with $a^w_k\neq0$
+vanishes, a $q=0$ transition becomes real and the leading-order rates diverge. The perturbation parameter
+\eqref{eq:x} monitors only the single-photon denominators, so multiphoton resonances must be identified
+separately; they appear as narrow peaks of the rates as functions of $\omega_d$.
+\item \emph{Weak drive.} The relative corrections are of order $x^2$, so $x\ll1$ is required. The AC Stark shifts
+must be small compared with all relevant detunings.
+\item \emph{AC Stark dressing.} Replacing $E_m\to E_m+2\Lambda^2K_m(\omega_d)$ in the energy conservation
+\eqref{eq:process}, and optionally in the denominators \eqref{eq:Dk}, resums the leading drive corrections in
+$T^{(\nu+2)}_{fi}$. The package uses the bare energies.
+\item \emph{Finite temperature.} Each emitted photon acquires a factor $1+n_{\rm th}(\omega_j)$, where
+$n_{\rm th}$ is the Bose--Einstein occupation, and processes that absorb thermal photons appear.
+\item \emph{Truncation.} For weakly anharmonic qubits, the terms of \eqref{eq:F} are individually large but cancel
+strongly; for a harmonic oscillator, $F_P=0$ for every $p\neq0$, because a linear system does not convert
+drive photons into photons of other frequencies. Convergence in the number of levels kept must be
+verified.
+\end{enumerate}
+
+\appendix
+%=====================================================================
+\section{Port impedance of the circuit of \texorpdfstring{\cref{fig:circuit}}{Fig. 1}}\label{app:circuit}
+%=====================================================================
+
+The impedance $Z_A=\ii\omega L_{\rm tr}R/(R+\ii\omega L_{\rm tr})$ of the tap in parallel with the line, the impedance
+$Z_B=[\ii\omega C_r+(\ii\omega L_r+Z_A)^{-1}]^{-1}$ of the loaded resonator, and the admittance
+$Y_{\rm env}=[1/\ii\omega C_c+Z_B]^{-1}$ of the network seen through $C_c$ give
+\begin{gather}
+Y_J=\ii\omega C_q+Y_{\rm env},\nonumber\\
+\Rez Y_J=\Rez Y_{\rm env}=\frac{C_c^2L_{\rm tr}^2R\,\omega^4}{L_{\rm tr}^2\omega^2[1-(C_c+C_r)L_r\omega^2]^2+R^2[1-(C_c+C_r)(L_r+L_{\rm tr})\omega^2]^2},
+\label{eq:ReY-circuit}
+\end{gather}
+and $\Rez Z_J=\Rez Y_J/|Y_J|^2$. In the lossless limit $\omega L_{\rm tr}\ll R$, with $L\equiv L_r+L_{\rm tr}$,
+\begin{equation}
+Y_J=\ii\omega\,\frac{(C_q+C_c)-\omega^2LC_\Sigma^2}{1-\omega^2L(C_r+C_c)}.
+\label{eq:YJ-lossless}
+\end{equation}
+\begin{itemize}[itemsep=2pt]
+\item The zero, $\omega_r^2=(C_q+C_c)/LC_\Sigma^2$, is the resonator frequency \eqref{eq:Hr} with $L_r\to L$.
+There $\Rez Z_J$, and hence $\rho$, peaks.
+\item The pole, $\wpole^2=1/L(C_r+C_c)$, is the resonator frequency with the port shorted; there
+$\Rez Y_{\rm env}$ peaks. Exactly, $\wpole^2/\omega_r^2=1-\eta^2$ with $\eta^2=C_c^2/[(C_q+C_c)(C_r+C_c)]$, so
+the separation of the zero and the pole is $\Dpole\equiv\omega_r-\wpole\simeq\eta^2\omega_r/2$.
+\item Using $1-\omega_r^2L(C_r+C_c)=-C_c^2/C_\Sigma^2$, the effective capacitance of \eqref{eq:rho-lorentz} is
+$C_s=(C_q+C_c)C_\Sigma^2/C_c^2$, so $g_s^2=2e^2\omega_r/C_s=2e^2\omega_rC_c^2/[(C_q+C_c)C_\Sigma^2]$. This equals
+$g^2$ from \eqref{eq:Hc}, with $L_r\to L$.
+\item For $R\gg\omega_rL_{\rm tr}$, $\Rez Y_J(\omega_r)\simeq L_{\rm tr}^2\omega_r^4C_\Sigma^4/RC_c^2$, so the energy decay
+rate (full width at half maximum) of the resonator is $\kappa=\Rez Y_J(\omega_r)/C_s=\omega_r^2L_{\rm tr}^2/RL$.
+\end{itemize}
+These identifications hold for a lossless pole. With the line attached, the pole is broadened as well, and its
+tail modifies $Y_J$ near $\omega_r$. The parameters $g_s$ and $\kappa_s$ read off from the exact $Y_J$ by the
+construction of \cref{sec:rho} then differ from $g$ and $\kappa$ above by relative amounts of order
+$(\kappa/2\Dpole)^2$. When $\kappa$ approaches $2\Dpole$, $\Imz Y_J$ has no zero near $\omega_r$, the Lorentzian
+form \eqref{eq:rho-lorentz} no longer applies, and only the exact form \eqref{eq:rho-Z} is valid.
+
+%=====================================================================
+\section{Conventions and units}\label{app:conventions}
+%=====================================================================
+
+\begin{itemize}[itemsep=2pt]
+\item $\hbar=1$ throughout; all energies are in angular-frequency units. $N$ is the Cooper-pair number
+operator, \texttt{n\_operator} in \texttt{scqubits}, with $[\varphi,N]=\ii$. The resistance quantum is
+$\Rq=h/e^2\approx25.8$\,k$\Omega$, and $r=\Rez Z_J/\Rq$ is dimensionless.
+\item In \eqref{eq:rate-q1}, $\Lambda^{2|p|}|F_P|^2$ is dimensionless if $\Lambda$ and all energies in $F_P$ are
+expressed in the same unit, for example as frequencies $E/2\pi$ in GHz, as in \texttt{scqubits} and in the
+package. The rate is then in s$^{-1}$ if $\wout$ in the prefactor is in rad/s.
+\item $\kappa$ and $\kappa_s$ are energy decay rates: the full width at half maximum of the Lorentzian in $\omega$.
+\item $\chi_{10}(\omega_r)$ is the full difference of the resonator frequencies for the qubit in $\ket1$ and in $\ket0$, and
+$\delta\omega_{10}=\chi_{10}\bar n$. The AC Stark shifts $\delta\omega_{ba}$ and the coefficients $\Delta K_{ba}$ carry
+their signs; $\Lambda^2>0$.
+\end{itemize}
+
+\begin{thebibliography}{9}\setlength{\itemsep}{2pt}
+\bibitem{Connolly} T.~Connolly, P.~D.~Kurilovich, V.~D.~Kurilovich, C.~G.~L.~B{\o}ttcher, S.~Hazra, W.~Dai,
+A.~Z.~Ding, V.~R.~Joshi, H.~Nho, S.~Diamond, D.~K.~Weiss, V.~Fatemi, L.~Frunzio, L.~I.~Glazman, and
+M.~H.~Devoret, ``Full characterization of measurement-induced transitions of a superconducting qubit,''
+\href{https://arxiv.org/abs/2506.05306}{arXiv:2506.05306} (2025).
+\bibitem{scqubits} P.~Groszkowski and J.~Koch, ``Scqubits: a Python package for superconducting qubits,''
+Quantum \textbf{5}, 583 (2021).
+\bibitem{Blais} A.~Blais, A.~L.~Grimsmo, S.~M.~Girvin, and A.~Wallraff, ``Circuit quantum electrodynamics,''
+\href{https://doi.org/10.1103/RevModPhys.93.025005}{Rev.\ Mod.\ Phys.\ \textbf{93}, 025005 (2021)}.
+\bibitem{CaldeiraLeggett} A.~O.~Caldeira and A.~J.~Leggett, ``Quantum tunnelling in a dissipative system,''
+Ann.\ Phys.\ \textbf{149}, 374 (1983).
+\bibitem{YurkeDenker} B.~Yurke and J.~S.~Denker, ``Quantum network theory,'' Phys.\ Rev.\ A \textbf{29}, 1419 (1984).
+\bibitem{Nigg} S.~E.~Nigg \emph{et al.}, ``Black-box superconducting circuit quantization,''
+Phys.\ Rev.\ Lett.\ \textbf{108}, 240502 (2012).
+\bibitem{CohenTannoudji} C.~Cohen-Tannoudji, J.~Dupont-Roc, and G.~Grynberg, \emph{Atom--Photon
+Interactions: Basic Processes and Applications} (Wiley, New York, 1992).
+\end{thebibliography}
+
+\end{document}
